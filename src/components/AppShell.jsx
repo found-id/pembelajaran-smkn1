@@ -482,8 +482,8 @@ const AppShell = ({ children }) => {
             <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
               <div className="flex items-center gap-5 min-w-0">
                 <Link to="/" className="flex items-center gap-2 no-underline shrink-0">
-                  <div className="brand-icon-box !w-8 !h-8">
-                    <GraduationCap size={17} strokeWidth={2.3} />
+                  <div className="w-8 h-8 rounded-[9px] overflow-hidden shrink-0 flex items-center justify-center bg-white border" style={{ borderColor: 'var(--border-subtle)' }}>
+                    <img src="/logo.png" alt={appSettings.appName} className="w-full h-full object-contain" />
                   </div>
                   <div className="leading-tight">
                     <strong className="block text-[14.5px] font-extrabold tracking-tight" style={{ color: 'var(--text-main)' }}>
@@ -703,8 +703,8 @@ const AppShell = ({ children }) => {
         <div className={`app-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
           <aside className={`sidebar ${mobileSidebarOpen ? 'mobile-open' : ''}`}>
             <Link to="/" className="sidebar-header">
-              <div className="brand-icon-box">
-                <GraduationCap size={19} strokeWidth={2.3} />
+              <div className="w-9 h-9 rounded-[10px] overflow-hidden shrink-0 flex items-center justify-center bg-white border" style={{ borderColor: 'var(--border-subtle)' }}>
+                <img src="/logo.png" alt={appSettings.appName} className="w-full h-full object-contain" />
               </div>
               <div className="sidebar-title">
                 <strong>{appSettings.appName}</strong>

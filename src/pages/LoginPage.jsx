@@ -88,8 +88,8 @@ const LoginPage = () => {
           className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-[11px] border no-underline"
           style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
         >
-          <div className="brand-icon-box !w-8 !h-8">
-            <GraduationCap size={16} />
+          <div className="w-8 h-8 rounded-[9px] overflow-hidden shrink-0 flex items-center justify-center bg-white border" style={{ borderColor: 'var(--border-subtle)' }}>
+            <img src="/logo.png" alt={appSettings?.appName || 'OTOTOOLS'} className="w-full h-full object-contain" />
           </div>
           <div>
             <strong className="block text-[13.5px] font-extrabold leading-tight" style={{ color: 'var(--text-main)' }}>
