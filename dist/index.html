@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="id" data-theme="blue" data-mode="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="description" content="Pusat Media Pembelajaran, K3LH, Jobsheet Praktikum, dan Evaluasi Kompetensi Teknik Otomotif SMK" />
+    <title>SMK AutoLearn — Pusat Pembelajaran & Praktikum Otomotif</title>
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('smk_theme') || 'blue';
+          var m = localStorage.getItem('smk_mode');
+          if (!m) {
+            var oldDark = localStorage.getItem('smk_dark_mode');
+            m = oldDark && JSON.parse(oldDark) ? 'dark' : 'light';
+          }
+          document.documentElement.setAttribute('data-theme', t);
+          document.documentElement.setAttribute('data-mode', m);
+          if (m === 'dark') document.documentElement.classList.add('dark');
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+    <script type="module" crossorigin src="/assets/index-BIhN2zfu.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-Bh1tDfsg.js">
+    <link rel="modulepreload" crossorigin href="/assets/icons-Csh9GFqX.js">
+    <link rel="modulepreload" crossorigin href="/assets/react-vendor-BXtqgokn.js">
+    <link rel="stylesheet" crossorigin href="/assets/index-OdJyCeIA.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
