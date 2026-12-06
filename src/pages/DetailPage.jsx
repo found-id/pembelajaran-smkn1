@@ -457,27 +457,27 @@ const DetailPage = () => {
           )}
 
           {/* Prev / Next Navigation */}
-          <div className="no-print flex items-center justify-between gap-3 pt-2">
+          <div className="no-print flex flex-wrap items-center justify-between gap-2.5 pt-2">
             {prevTool ? (
-              <Link to={`/alat/${prevTool.id}`} className="btn">
-                <ChevronLeft size={15} />
-                <span className="truncate max-w-[160px]">{prevTool.name}</span>
+              <Link to={`/alat/${prevTool.id}`} className="btn flex-1 sm:flex-initial justify-start">
+                <ChevronLeft size={15} className="shrink-0" />
+                <span className="truncate max-w-[140px] sm:max-w-[160px]">{prevTool.name}</span>
               </Link>
             ) : (
-              <div />
+              <div className="hidden sm:block" />
             )}
 
-            <Link to={`/kategori/${category?.slug || tool.category}`} className="btn btn-sm">
+            <Link to={`/kategori/${category?.slug || tool.category}`} className="btn btn-sm order-3 sm:order-2 w-full sm:w-auto">
               Daftar {getCategoryLabel(tool.category, allCategories)}
             </Link>
 
             {nextTool ? (
-              <Link to={`/alat/${nextTool.id}`} className="btn btn-primary">
-                <span className="truncate max-w-[160px]">{nextTool.name}</span>
-                <ChevronRight size={15} />
+              <Link to={`/alat/${nextTool.id}`} className="btn btn-primary flex-1 sm:flex-initial justify-end order-2 sm:order-3">
+                <span className="truncate max-w-[140px] sm:max-w-[160px]">{nextTool.name}</span>
+                <ChevronRight size={15} className="shrink-0" />
               </Link>
             ) : (
-              <div />
+              <div className="hidden sm:block" />
             )}
           </div>
         </div>
@@ -490,21 +490,25 @@ const DetailPage = () => {
             </div>
             <div className="p-3 space-y-1">
               {[
-                { href: '#sop', label: 'Prosedur Penggunaan (SOP)', show: tool.usageInstructions?.length > 0 },
-                { href: '#k3', label: 'Keselamatan Kerja (K3LH)', show: tool.safetyTips?.length > 0 },
-                { href: '#video', label: 'Video Demonstrasi', show: !!tool.youtubeVideoId },
-                { href: '#kuis', label: 'Mini Kuis Evaluasi', show: tool.quizQuestions?.length > 0 },
+                { id: 'sop', label: 'Prosedur Penggunaan (SOP)', show: tool.usageInstructions?.length > 0 },
+                { id: 'k3', label: 'Keselamatan Kerja (K3LH)', show: tool.safetyTips?.length > 0 },
+                { id: 'video', label: 'Video Demonstrasi', show: !!tool.youtubeVideoId },
+                { id: 'kuis', label: 'Mini Kuis Evaluasi', show: tool.quizQuestions?.length > 0 },
               ]
                 .filter((x) => x.show)
                 .map((sec) => (
-                  <a
-                    key={sec.href}
-                    href={sec.href}
-                    className="block px-3 py-2 rounded-[8px] text-[12.5px] font-semibold no-underline transition-colors hover:bg-[var(--accent-light)] hover:text-[var(--accent-hover)]"
+                  <button
+                    key={sec.id}
+                    type="button"
+                    onClick={() => {
+                      const el = document.getElementById(sec.id);
+                      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
+                    className="w-full text-left block px-3 py-2 rounded-[8px] text-[12.5px] font-semibold bg-transparent border-none cursor-pointer transition-colors hover:bg-[var(--accent-light)] hover:text-[var(--accent-hover)]"
                     style={{ color: 'var(--text-secondary)' }}
                   >
                     {sec.label}
-                  </a>
+                  </button>
                 ))}
             </div>
           </div>

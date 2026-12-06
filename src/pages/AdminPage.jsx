@@ -241,6 +241,10 @@ const AdminPage = () => {
     deleteGeneralQuestion,
     importFullBackup,
     resetAllCmsToDefault,
+    sqlConnected,
+    sqlSyncing,
+    lastSqlSync,
+    syncAllToSql,
     showToast,
     askConfirm,
   } = useApp();
@@ -445,7 +449,7 @@ const AdminPage = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `smk-autolearn-full-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `ototools-full-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     showToast('Full Backup JSON berhasil diunduh', 'success');
@@ -819,6 +823,10 @@ const AdminPage = () => {
           appSettings={appSettings}
           onUpdateAppSettings={updateAppSettings}
           onResetAllCms={resetAllCmsToDefault}
+          sqlConnected={sqlConnected}
+          sqlSyncing={sqlSyncing}
+          lastSqlSync={lastSqlSync}
+          onSyncAllToSql={syncAllToSql}
           askConfirm={askConfirm}
         />
       )}

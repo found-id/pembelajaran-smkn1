@@ -16,9 +16,9 @@ import { supabase } from '../lib/supabase';
 const AppContext = createContext(null);
 
 const DEFAULT_APP_SETTINGS = {
-  appName: 'SMK AutoLearn',
-  appSubtitle: 'Portal & Control Center Otomotif',
-  schoolName: 'SMK Pusat Keunggulan Otomotif',
+  appName: 'OTOTOOLS',
+  appSubtitle: 'Automotive Tools Learning',
+  schoolName: 'SMK Negeri 1 Teknik Otomotif',
   academicYear: '2026/2027',
   kkm: 75,
   preTestCount: 10,
@@ -29,41 +29,41 @@ const DEFAULT_APP_SETTINGS = {
 
 const DEFAULT_PROFILE = {
   name: 'Peserta Didik',
-  email: 'siswa@smk-otomotif.sch.id',
+  email: '',
   role: 'Peserta Didik SMK',
   roleCode: 'SISWA',
   kelas: 'XI TKRO 1',
-  nisNip: '20261001',
-  school: 'SMK Pusat Keunggulan Otomotif',
+  nisNip: '-',
+  school: 'SMK Negeri 1 Teknik Otomotif',
 };
 
 const ROLE_PRESETS = {
   guru: {
     name: 'Guru Produktif Otomotif',
-    email: 'guru@smk-otomotif.sch.id',
+    email: '',
     role: 'Guru Pengampu & Administrator',
     roleCode: 'GURU / ADMIN',
-    kelas: 'Pengampu Fase E & F',
-    nisNip: '198604122014021002',
-    school: 'SMK Pusat Keunggulan Otomotif',
+    kelas: 'Pengampu Otomotif',
+    nisNip: '-',
+    school: 'SMK Negeri 1 Teknik Otomotif',
   },
   siswa: {
     name: 'Peserta Didik',
-    email: 'siswa@smk-otomotif.sch.id',
+    email: '',
     role: 'Peserta Didik SMK',
     roleCode: 'SISWA',
     kelas: 'XI TKRO 1',
-    nisNip: '20261001',
-    school: 'SMK Pusat Keunggulan Otomotif',
+    nisNip: '-',
+    school: 'SMK Negeri 1 Teknik Otomotif',
   },
   toolman: {
     name: 'Instruktur & Toolman',
-    email: 'toolman@smk-otomotif.sch.id',
+    email: '',
     role: 'Kepala Bengkel & K3LH',
     roleCode: 'TOOLMAN / K3',
     kelas: 'Unit Bengkel Otomotif',
-    nisNip: '199108202019031005',
-    school: 'SMK Pusat Keunggulan Otomotif',
+    nisNip: '-',
+    school: 'SMK Negeri 1 Teknik Otomotif',
   },
 };
 
@@ -75,6 +75,78 @@ const safeReadStorage = (key, fallback) => {
     return fallback;
   }
 };
+
+const mapCategoryToSql = (cat, sortOrder = 0) => ({
+  id: cat.id,
+  code: cat.code || 'CAT',
+  name: cat.name,
+  english_name: cat.englishName || '',
+  description: cat.description || '',
+  icon: cat.icon || 'Wrench',
+  color: cat.color || '#2563EB',
+  badge_tone: cat.badgeTone || 'badge-info',
+  slug: cat.slug || cat.id,
+  sort_order: sortOrder,
+  updated_at: new Date().toISOString(),
+});
+
+const mapCategoryFromSql = (row) => ({
+  id: row.id,
+  code: row.code || 'CAT',
+  name: row.name,
+  englishName: row.english_name || '',
+  description: row.description || '',
+  icon: row.icon || 'Wrench',
+  color: row.color || '#2563EB',
+  badgeTone: row.badge_tone || 'badge-info',
+  slug: row.slug || row.id,
+});
+
+const mapToolToSql = (tool, isDeleted = false) => ({
+  id: tool.id,
+  name: tool.name || tool.id,
+  category: tool.category || 'hand-tool',
+  image: tool.image || '',
+  image_config: tool.imageConfig || DEFAULT_IMAGE_CONFIG,
+  short_description: tool.shortDescription || '',
+  function: tool.function || '',
+  description: tool.description || '',
+  advantages: tool.advantages || [],
+  disadvantages: tool.disadvantages || [],
+  working_principle: tool.workingPrinciple || '',
+  usage_instructions: tool.usageInstructions || [],
+  maintenance: tool.maintenance || [],
+  safety_tips: tool.safetyTips || [],
+  common_mistakes: tool.commonMistakes || [],
+  interesting_facts: tool.interestingFacts || [],
+  youtube_video_id: tool.youtubeVideoId || '',
+  related_tools: tool.relatedTools || [],
+  quiz_questions: tool.quizQuestions || [],
+  is_deleted: isDeleted,
+  updated_at: new Date().toISOString(),
+});
+
+const mapToolFromSql = (row) => ({
+  id: row.id,
+  name: row.name,
+  category: row.category,
+  image: row.image || '',
+  imageConfig: row.image_config || DEFAULT_IMAGE_CONFIG,
+  shortDescription: row.short_description || '',
+  function: row.function || '',
+  description: row.description || '',
+  advantages: Array.isArray(row.advantages) ? row.advantages : [],
+  disadvantages: Array.isArray(row.disadvantages) ? row.disadvantages : [],
+  workingPrinciple: row.working_principle || '',
+  usageInstructions: Array.isArray(row.usage_instructions) ? row.usage_instructions : [],
+  maintenance: Array.isArray(row.maintenance) ? row.maintenance : [],
+  safetyTips: Array.isArray(row.safety_tips) ? row.safety_tips : [],
+  commonMistakes: Array.isArray(row.common_mistakes) ? row.common_mistakes : [],
+  interestingFacts: Array.isArray(row.interesting_facts) ? row.interesting_facts : [],
+  youtubeVideoId: row.youtube_video_id || '',
+  relatedTools: Array.isArray(row.related_tools) ? row.related_tools : [],
+  quizQuestions: Array.isArray(row.quiz_questions) ? row.quiz_questions : [],
+});
 
 export const AppProvider = ({ children }) => {
   // Appearance
@@ -92,11 +164,16 @@ export const AppProvider = ({ children }) => {
   const [presentationMode, setPresentationMode] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
-  // Global App Settings & Global Image Settings
-  const [appSettings, setAppSettings] = useState(() => ({
-    ...DEFAULT_APP_SETTINGS,
-    ...safeReadStorage('smk_app_settings', {}),
-  }));
+  // Global App Settings & Global Image Settings (auto-upgrade legacy brand name)
+  const [appSettings, setAppSettings] = useState(() => {
+    const stored = safeReadStorage('smk_app_settings', {});
+    const upgraded = { ...DEFAULT_APP_SETTINGS, ...stored };
+    if (upgraded.appName === 'SMK AutoLearn') {
+      upgraded.appName = 'OTOTOOLS';
+      upgraded.appSubtitle = 'Automotive Tools Learning';
+    }
+    return upgraded;
+  });
 
   const [globalImageSettings, setGlobalImageSettings] = useState(() => ({
     ...DEFAULT_IMAGE_CONFIG,
@@ -150,8 +227,11 @@ export const AppProvider = ({ children }) => {
     safeReadStorage('smk_jobsheets', {})
   );
 
-  // Search
+  // Search & SQL Sync status
   const [searchQuery, setSearchQuery] = useState('');
+  const sqlConnected = Boolean(supabase);
+  const [sqlSyncing, setSqlSyncing] = useState(false);
+  const [lastSqlSync, setLastSqlSync] = useState(() => localStorage.getItem('smk_last_sql_sync') || null);
 
   // Deduplicated Toasts (Never fires double in React StrictMode)
   const [toasts, setToasts] = useState([]);
@@ -203,12 +283,48 @@ export const AppProvider = ({ children }) => {
     });
   }, []);
 
-  // Supabase initial pull if configured
+  // Supabase initial pull (CMS tables + User Data) if configured
   useEffect(() => {
     if (!supabase) return;
     let mounted = true;
     (async () => {
       try {
+        // 1. Pull global CMS tables (public read via RLS)
+        const [catRes, toolRes, cfgRes] = await Promise.all([
+          supabase.from('categories').select('*').order('sort_order', { ascending: true }),
+          supabase.from('tools').select('*'),
+          supabase.from('app_cms_config').select('*'),
+        ]);
+
+        if (mounted && Array.isArray(catRes.data) && catRes.data.length > 0) {
+          setAllCategories(catRes.data.map(mapCategoryFromSql));
+        }
+
+        if (mounted && Array.isArray(toolRes.data) && toolRes.data.length > 0) {
+          const activeRows = toolRes.data.filter((r) => !r.is_deleted).map(mapToolFromSql);
+          const deletedIds = toolRes.data.filter((r) => r.is_deleted).map((r) => r.id);
+          if (activeRows.length > 0) setCustomTools(activeRows);
+          setDeletedToolIds(deletedIds);
+        }
+
+        if (mounted && Array.isArray(cfgRes.data) && cfgRes.data.length > 0) {
+          cfgRes.data.forEach((row) => {
+            if (!row.payload) return;
+            if (row.config_key === 'appSettings') {
+              setAppSettings((prev) => ({ ...prev, ...row.payload }));
+            } else if (row.config_key === 'globalImageSettings') {
+              setGlobalImageSettings((prev) => ({ ...prev, ...row.payload }));
+            } else if (row.config_key === 'jobsheets' && Array.isArray(row.payload)) {
+              setAllJobsheets(row.payload);
+            } else if (row.config_key === 'k3Data' && typeof row.payload === 'object') {
+              setK3Data((prev) => ({ ...prev, ...row.payload }));
+            } else if (row.config_key === 'generalQuestions' && Array.isArray(row.payload)) {
+              setGeneralQuestions(row.payload);
+            }
+          });
+        }
+
+        // 2. Pull authenticated user progress
         const { data: sessionData } = await supabase.auth.getSession();
         const user = sessionData?.session?.user;
         if (user && mounted) {
@@ -240,6 +356,38 @@ export const AppProvider = ({ children }) => {
     return () => {
       mounted = false;
     };
+  }, []);
+
+  // Silent SQL upsert helpers for CMS mutations
+  const pushCmsConfigToSql = useCallback(async (configKey, payload) => {
+    if (!supabase) return;
+    try {
+      await supabase.from('app_cms_config').upsert({
+        config_key: configKey,
+        payload,
+        updated_at: new Date().toISOString(),
+      });
+    } catch {
+      // keep local state even if offline / unauthenticated
+    }
+  }, []);
+
+  const pushToolToSql = useCallback(async (tool, isDeleted = false) => {
+    if (!supabase) return;
+    try {
+      await supabase.from('tools').upsert(mapToolToSql(tool, isDeleted));
+    } catch {
+      // silent fallback
+    }
+  }, []);
+
+  const pushCategoryToSql = useCallback(async (cat, sortOrder = 0) => {
+    if (!supabase) return;
+    try {
+      await supabase.from('categories').upsert(mapCategoryToSql(cat, sortOrder));
+    } catch {
+      // silent fallback
+    }
   }, []);
 
   // Sync to localStorage
@@ -371,14 +519,22 @@ export const AppProvider = ({ children }) => {
   }, [presentationMode, showToast]);
 
   const updateAppSettings = useCallback((patch) => {
-    setAppSettings((prev) => ({ ...prev, ...patch }));
+    setAppSettings((prev) => {
+      const next = { ...prev, ...patch };
+      pushCmsConfigToSql('appSettings', next);
+      return next;
+    });
     showToast('Pengaturan sistem berhasil disimpan', 'success');
-  }, [showToast]);
+  }, [pushCmsConfigToSql, showToast]);
 
   const updateGlobalImageSettings = useCallback((patch, silent = false) => {
-    setGlobalImageSettings((prev) => ({ ...prev, ...patch }));
+    setGlobalImageSettings((prev) => {
+      const next = { ...prev, ...patch };
+      pushCmsConfigToSql('globalImageSettings', next);
+      return next;
+    });
     if (!silent) showToast('Pengaturan tampilan gambar diperbarui', 'success');
-  }, [showToast]);
+  }, [pushCmsConfigToSql, showToast]);
 
   const updateUserProfile = useCallback((updates) => {
     setUserProfile((prev) => ({ ...prev, ...updates }));
@@ -510,8 +666,9 @@ export const AppProvider = ({ children }) => {
   const addCustomTool = useCallback((tool, silent = false) => {
     setDeletedToolIds((prev) => prev.filter((id) => id !== tool.id));
     setCustomTools((prev) => [...prev.filter((t) => t.id !== tool.id), tool]);
+    pushToolToSql(tool, false);
     if (!silent) showToast(`Materi "${tool.name}" berhasil disimpan`, 'success');
-  }, [showToast]);
+  }, [pushToolToSql, showToast]);
 
   const updateToolImageConfig = useCallback((toolId, configPatch, newImageSrc) => {
     const target = allTools.find((t) => t.id === toolId);
@@ -526,23 +683,30 @@ export const AppProvider = ({ children }) => {
       },
     };
     setCustomTools((prev) => [...prev.filter((t) => t.id !== toolId), updatedTool]);
+    pushToolToSql(updatedTool, false);
     showToast(`Pengaturan gambar "${target.name}" disimpan`, 'success');
-  }, [allTools, showToast]);
+  }, [allTools, pushToolToSql, showToast]);
 
   const deleteTool = useCallback((toolId) => {
     const isBuiltIn = defaultTools.some((t) => t.id === toolId);
+    const target = allTools.find((t) => t.id === toolId) || defaultTools.find((t) => t.id === toolId);
     setCustomTools((prev) => prev.filter((t) => t.id !== toolId));
     if (isBuiltIn) {
       setDeletedToolIds((prev) => (prev.includes(toolId) ? prev : [...prev, toolId]));
+      if (target) pushToolToSql(target, true);
+    } else if (supabase) {
+      supabase.from('tools').delete().eq('id', toolId).then(() => {});
     }
     showToast('Item peralatan berhasil dihapus', 'info');
-  }, [showToast]);
+  }, [allTools, pushToolToSql, showToast]);
 
   const restoreDefaultTool = useCallback((toolId) => {
+    const def = defaultTools.find((t) => t.id === toolId);
     setCustomTools((prev) => prev.filter((t) => t.id !== toolId));
     setDeletedToolIds((prev) => prev.filter((id) => id !== toolId));
+    if (def) pushToolToSql(def, false);
     showToast('Materi dikembalikan ke standar awal', 'info');
-  }, [showToast]);
+  }, [pushToolToSql, showToast]);
 
   // 2. Categories CRUD
   const saveCategory = useCallback((cat) => {
@@ -551,15 +715,20 @@ export const AppProvider = ({ children }) => {
       if (idx >= 0) {
         const copy = [...prev];
         copy[idx] = { ...copy[idx], ...cat };
+        pushCategoryToSql(copy[idx], idx);
         return copy;
       }
+      pushCategoryToSql(cat, prev.length);
       return [...prev, cat];
     });
     showToast(`Kategori "${cat.name}" berhasil disimpan`, 'success');
-  }, [showToast]);
+  }, [pushCategoryToSql, showToast]);
 
   const deleteCategory = useCallback((catId) => {
     setAllCategories((prev) => prev.filter((c) => c.id !== catId));
+    if (supabase) {
+      supabase.from('categories').delete().eq('id', catId).then(() => {});
+    }
     showToast('Kategori berhasil dihapus', 'info');
   }, [showToast]);
 
@@ -567,45 +736,110 @@ export const AppProvider = ({ children }) => {
   const saveJobsheet = useCallback((js) => {
     setAllJobsheets((prev) => {
       const idx = prev.findIndex((item) => item.id === js.id);
-      if (idx >= 0) {
-        const copy = [...prev];
-        copy[idx] = { ...copy[idx], ...js };
-        return copy;
-      }
-      return [...prev, js];
+      const next = idx >= 0
+        ? prev.map((item, i) => (i === idx ? { ...item, ...js } : item))
+        : [...prev, js];
+      pushCmsConfigToSql('jobsheets', next);
+      return next;
     });
     showToast(`Jobsheet "${js.code}" berhasil disimpan`, 'success');
-  }, [showToast]);
+  }, [pushCmsConfigToSql, showToast]);
 
   const deleteJobsheet = useCallback((jsId) => {
-    setAllJobsheets((prev) => prev.filter((j) => j.id !== jsId));
+    setAllJobsheets((prev) => {
+      const next = prev.filter((j) => j.id !== jsId);
+      pushCmsConfigToSql('jobsheets', next);
+      return next;
+    });
     showToast('Jobsheet berhasil dihapus', 'info');
-  }, [showToast]);
+  }, [pushCmsConfigToSql, showToast]);
 
   // 4. K3LH & Torque Table CRUD
   const updateK3Section = useCallback((sectionKey, items) => {
-    setK3Data((prev) => ({ ...prev, [sectionKey]: items }));
+    setK3Data((prev) => {
+      const next = { ...prev, [sectionKey]: items };
+      pushCmsConfigToSql('k3Data', next);
+      return next;
+    });
     showToast('Data K3LH & Referensi Bengkel diperbarui', 'success');
-  }, [showToast]);
+  }, [pushCmsConfigToSql, showToast]);
 
   // 5. General CBT Questions CRUD
   const saveGeneralQuestion = useCallback((qObj) => {
     setGeneralQuestions((prev) => {
       const idx = prev.findIndex((q) => q.id === qObj.id);
-      if (idx >= 0) {
-        const copy = [...prev];
-        copy[idx] = { ...copy[idx], ...qObj };
-        return copy;
-      }
-      return [...prev, qObj];
+      const next = idx >= 0
+        ? prev.map((q, i) => (i === idx ? { ...q, ...qObj } : q))
+        : [...prev, qObj];
+      pushCmsConfigToSql('generalQuestions', next);
+      return next;
     });
     showToast('Butir soal ujian berhasil disimpan', 'success');
-  }, [showToast]);
+  }, [pushCmsConfigToSql, showToast]);
 
   const deleteGeneralQuestion = useCallback((qId) => {
-    setGeneralQuestions((prev) => prev.filter((q) => q.id !== qId));
+    setGeneralQuestions((prev) => {
+      const next = prev.filter((q) => q.id !== qId);
+      pushCmsConfigToSql('generalQuestions', next);
+      return next;
+    });
     showToast('Butir soal ujian dihapus', 'info');
-  }, [showToast]);
+  }, [pushCmsConfigToSql, showToast]);
+
+  // 5b. One-Click Full SQL Sync / Seed (Categories + 31 Tools + Jobsheets + K3LH + CBT + Settings)
+  const syncAllToSql = useCallback(async () => {
+    if (!supabase) {
+      showToast('Koneksi SQL belum dikonfigurasi. Isi VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY di file .env', 'warning');
+      return { ok: false, reason: 'no_env' };
+    }
+    setSqlSyncing(true);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData?.session?.user) {
+        showToast('Masuk dengan Akun Cloud Guru terlebih dahulu di halaman Login untuk menulis ke database SQL', 'warning');
+        return { ok: false, reason: 'unauthenticated' };
+      }
+
+      const catRows = allCategories.map((c, idx) => mapCategoryToSql(c, idx));
+      const toolRows = [
+        ...allTools.map((t) => mapToolToSql(t, false)),
+        ...deletedToolIds
+          .map((id) => defaultTools.find((t) => t.id === id))
+          .filter(Boolean)
+          .map((t) => mapToolToSql(t, true)),
+      ];
+      const nowIso = new Date().toISOString();
+      const cfgRows = [
+        { config_key: 'appSettings', payload: appSettings, updated_at: nowIso },
+        { config_key: 'globalImageSettings', payload: globalImageSettings, updated_at: nowIso },
+        { config_key: 'jobsheets', payload: allJobsheets, updated_at: nowIso },
+        { config_key: 'k3Data', payload: k3Data, updated_at: nowIso },
+        { config_key: 'generalQuestions', payload: generalQuestions, updated_at: nowIso },
+      ];
+
+      const [r1, r2, r3] = await Promise.all([
+        supabase.from('categories').upsert(catRows),
+        supabase.from('tools').upsert(toolRows),
+        supabase.from('app_cms_config').upsert(cfgRows),
+      ]);
+
+      const err = r1.error || r2.error || r3.error;
+      if (err) {
+        showToast(`Gagal sinkronisasi SQL: ${err.message}`, 'error');
+        return { ok: false, error: err.message };
+      }
+
+      setLastSqlSync(nowIso);
+      localStorage.setItem('smk_last_sql_sync', nowIso);
+      showToast(`Sinkronisasi SQL berhasil (${allCategories.length} kategori, ${allTools.length} alat, LKPD, K3LH & CBT)`, 'success');
+      return { ok: true };
+    } catch (e) {
+      showToast(`Kesalahan koneksi SQL: ${e.message}`, 'error');
+      return { ok: false, error: e.message };
+    } finally {
+      setSqlSyncing(false);
+    }
+  }, [allCategories, allJobsheets, allTools, appSettings, deletedToolIds, generalQuestions, globalImageSettings, k3Data, showToast]);
 
   // 6. Full System Backup Export / Import / Factory Reset
   const importFullBackup = useCallback((payload) => {
@@ -762,6 +996,7 @@ export const AppProvider = ({ children }) => {
     searchQuery, searchResults, handleSearch,
     getToolById, getToolsByCategory, getCategoryById,
     viewedCount, viewedPercentage,
+    sqlConnected, sqlSyncing, lastSqlSync, syncAllToSql,
     toasts, showToast, dismissToast,
     confirmState, askConfirm,
   };

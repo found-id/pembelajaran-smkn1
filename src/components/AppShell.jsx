@@ -577,10 +577,10 @@ const AppShell = ({ children }) => {
 
             {/* Mobile Main Tabs */}
             <div
-              className="md:hidden border-t overflow-x-auto"
+              className="md:hidden border-t overflow-x-auto no-scrollbar"
               style={{ borderColor: 'var(--border-light)', background: 'var(--bg-surface)' }}
             >
-              <div className="px-3 flex items-center gap-1 h-10 whitespace-nowrap">
+              <div className="px-3 flex items-center gap-1.5 h-11 whitespace-nowrap">
                 {studentMainTabs.map((tab) => {
                   const Icon = tab.icon;
                   return (
@@ -604,7 +604,7 @@ const AppShell = ({ children }) => {
             {/* Contextual Sub-Tabs (Zero Redundancy) */}
             {isCatalogGroup && (
               <div
-                className="border-t overflow-x-auto"
+                className="border-t overflow-x-auto no-scrollbar"
                 style={{ borderColor: 'var(--border-light)', background: 'var(--bg-subtle)' }}
               >
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between gap-3 h-10 whitespace-nowrap">

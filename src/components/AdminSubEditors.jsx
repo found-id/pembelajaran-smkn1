@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
-  Plus, Edit2, Trash2, Save, X, Maximize2, Minimize2, RotateCcw
+  Plus, Edit2, Trash2, Save, X, Maximize2, Minimize2, RotateCcw,
+  Database, RefreshCw, CheckCircle2, CloudOff
 } from 'lucide-react';
 import { generateId, slugify } from '../utils/helpers';
 
@@ -1386,6 +1387,10 @@ export const SystemSettingsManager = ({
   appSettings,
   onUpdateAppSettings,
   onResetAllCms,
+  sqlConnected,
+  sqlSyncing,
+  lastSqlSync,
+  onSyncAllToSql,
   askConfirm,
 }) => {
   const [form, setForm] = useState({ ...appSettings });
@@ -1457,17 +1462,58 @@ export const SystemSettingsManager = ({
         </div>
       </form>
 
-      <div className="panel lg:col-span-5">
-        <div className="panel-header">
-          <h3>Pemulihan Standar Kurikulum</h3>
+      <div className="lg:col-span-5 space-y-5">
+        {/* Database SQL Supabase Sync Card */}
+        <div className="panel">
+          <div className="panel-header">
+            <h3 className="flex items-center gap-2">
+              <Database size={15} style={{ color: 'var(--accent)' }} />
+              Sinkronisasi Database SQL
+            </h3>
+            <span className={`badge ${sqlConnected ? 'badge-success' : 'badge-warning'}`}>
+              {sqlConnected ? (
+                <><CheckCircle2 size={11} /> Terhubung SQL</>
+              ) : (
+                <><CloudOff size={11} /> Mode Lokal</>
+              )}
+            </span>
+          </div>
+          <div className="panel-body space-y-3">
+            <p className="text-[12.5px] leading-relaxed m-0" style={{ color: 'var(--text-secondary)' }}>
+              {sqlConnected
+                ? 'Setiap perubahan peralatan, kategori, gambar auto-crop, LKPD, K3LH, dan Bank Soal CBT otomatis disinkronkan ke tabel PostgreSQL Supabase.'
+                : 'Aplikasi berjalan penuh secara lokal. Untuk mengaktifkan sinkronisasi multi-perangkat SQL, isi VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY di .env lalu jalankan supabase_schema.sql.'}
+            </p>
+            {lastSqlSync && (
+              <div className="text-[11.5px] tabular" style={{ color: 'var(--text-muted)' }}>
+                Sinkronisasi terakhir: {new Date(lastSqlSync).toLocaleString('id-ID')}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={onSyncAllToSql}
+              disabled={sqlSyncing}
+              className="btn btn-primary w-full"
+            >
+              <RefreshCw size={14} className={sqlSyncing ? 'animate-spin' : ''} />
+              {sqlSyncing ? 'Menyinkronkan ke SQL...' : 'Sinkronkan / Seed Semua Data ke SQL'}
+            </button>
+          </div>
         </div>
-        <div className="panel-body space-y-4">
-          <p className="text-[13px] leading-relaxed m-0" style={{ color: 'var(--text-secondary)' }}>
-            Jika Anda ingin membatalkan seluruh pengeditan alat, pengaturan crop gambar, perubahan kategori, atau soal kuis kustom, gunakan tombol reset di bawah ini.
-          </p>
-          <button type="button" onClick={handleFactoryReset} className="btn btn-danger w-full">
-            <RotateCcw size={14} /> Reset Seluruh Konten ke Standar Awal
-          </button>
+
+        {/* Factory Reset Card */}
+        <div className="panel">
+          <div className="panel-header">
+            <h3>Pemulihan Standar Kurikulum</h3>
+          </div>
+          <div className="panel-body space-y-4">
+            <p className="text-[12.5px] leading-relaxed m-0" style={{ color: 'var(--text-secondary)' }}>
+              Kembalikan seluruh pengeditan alat, pengaturan crop gambar, perubahan kategori, atau soal kuis kustom ke standar kurikulum awal.
+            </p>
+            <button type="button" onClick={handleFactoryReset} className="btn btn-danger w-full">
+              <RotateCcw size={14} /> Reset Seluruh Konten ke Standar Awal
+            </button>
+          </div>
         </div>
       </div>
     </div>

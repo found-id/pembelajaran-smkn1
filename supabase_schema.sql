@@ -1,5 +1,5 @@
 -- ============================================================================
--- SMK AutoLearn — Full Supabase PostgreSQL Schema (Complete CMS & LMS)
+-- OTOTOOLS — Automotive Tools Learning | Full Supabase PostgreSQL Schema
 -- Jalankan SQL ini di Supabase SQL Editor untuk sinkronisasi penuh
 -- ============================================================================
 
