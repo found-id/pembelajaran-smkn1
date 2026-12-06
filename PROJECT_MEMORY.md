@@ -1,123 +1,91 @@
-# SMK Interactive Learning — Project Memory & AI Guidelines
+# OTOTOOLS — Automotive Tools Learning (Project Memory & Documentation)
 
-Dokumen ini berisi seluruh memori, struktur, aturan (positive prompt), dan batasan (negative prompt) dari proyek **SMK Interactive Learning**. Dokumen ini berfungsi sebagai panduan bagi AI dan developer untuk pengembangan di masa depan agar tetap konsisten dengan visi awal proyek.
-
----
-
-## 1. Memori & Konteks Proyek
-
-**Nama Proyek:** SMK Interactive Learning
-**Tujuan:** Aplikasi web media pembelajaran otomotif interaktif yang digunakan guru SMK saat mengajar di kelas menggunakan proyektor. 
-**Target Pengguna:** Guru (sebagai operator/presenter) dan Siswa (sebagai audiens). Tidak ada sistem login untuk siswa.
-**Pendekatan Arsitektur:** 
-- **Offline-First / Client-Side Only:** Tidak menggunakan backend, database, atau API eksternal (kecuali embed video YouTube). 
-- **State Management:** Seluruh data disimpan dan dikelola menggunakan React Context (`AppContext`) dan dipersistensi menggunakan browser `LocalStorage`.
-
-**Tech Stack Utama:**
-- React 19
-- Vite 8
-- Tailwind CSS v4 (menggunakan sistem `@import "tailwindcss"` dan `@custom-variant dark`)
-- React Router DOM v7
-- Framer Motion 12 (untuk animasi transisi yang halus)
-- Lucide React (untuk ikon UI)
-
-**Fitur Utama:**
-1. **Materi Lengkap:** 25 alat terbagi dalam 4 kategori (Alat Tangan, Alat Listrik, Peralatan Bengkel, Special Service Tool).
-2. **Kuis Interaktif:** Mini kuis (Pilihan Ganda & Benar/Salah) di setiap materi alat.
-3. **Evaluasi Total:** Sistem Pre-Test dan Post-Test dengan timer dan kalkulasi nilai otomatis (Grade A-E).
-4. **Tracking Progres:** Melacak materi yang sudah dibaca, menyimpan skor kuis, dan menyimpan *bookmark* alat.
-5. **Mode Presentasi:** Fitur untuk menyembunyikan elemen UI yang mengganggu (navbar/sidebar) agar fokus pada konten saat proyektor menyala.
-6. **Panel Admin (Lokal):** Sistem CRUD untuk menambah, mengedit, dan menghapus alat kustom buatan guru yang disimpan di LocalStorage.
+> **Terakhir diperbarui:** 2026-12-06  
+> **Repository GitHub:** `https://github.com/found-id/pembelajaran-smkn1.git` (Branch: `main`)  
+> **Status:** Siap Produksi (`dist/` sudah ter-build beserta `dist/.htaccess`)
 
 ---
 
-## 2. Struktur Direktori Secara Detail
+## 1. Identitas & Arsitektur Sistem
 
-```text
-d:\Device\Apps\laragon\laragon\www\client\bu hajar\
-├── index.html                   ← Entry point HTML
-├── package.json                 ← Dependencies (React, Vite, Tailwind v4, Framer Motion)
-├── vite.config.js               ← Konfigurasi Vite & plugin Tailwind v4
-└── src/
-    ├── main.jsx                 ← React root renderer
-    ├── App.jsx                  ← Routing utama (BrowserRouter, Suspense, AppProvider)
-    ├── index.css                ← CSS Global, reset, dan custom-variant dark mode Tailwind v4
-    ├── App.css                  ← (Kosong/Dibersihkan) untuk menghindari konflik styling default Vite
-    │
-    ├── components/              ← Komponen UI Reusable
-    │   ├── Navbar.jsx           ← Navigasi atas, toggle dark mode, search modal, tombol presentasi
-    │   ├── Footer.jsx           ← Navigasi bawah statis
-    │   ├── ToolCard.jsx         ← Kartu daftar alat (gambar, judul, tombol bookmark, badge kategori)
-    │   ├── CategoryCard.jsx     ← Kartu daftar kategori di halaman beranda
-    │   ├── QuizSection.jsx      ← Komponen mini kuis dinamis untuk setiap halaman alat
-    │   ├── ImageZoom.jsx        ← Komponen klik-untuk-perbesar gambar (lightbox)
-    │   ├── Breadcrumb.jsx       ← Komponen navigasi jejak (home > kategori > nama)
-    │   ├── ScrollProgress.jsx   ← Indikator bar progres scroll di bagian paling atas browser
-    │   └── BackToTop.jsx        ← Tombol floating untuk scroll ke atas
-    │
-    ├── context/
-    │   └── AppContext.jsx       ← Global state (Bookmarks, Progress, Dark Mode, Custom Tools)
-    │
-    ├── data/                    ← Database Statis Lokal
-    │   ├── tools.js             ← Array berisi data detail 25 alat default sistem
-    │   ├── categories.js        ← Data 4 kategori dengan slug dan pengaturan ikon
-    │   └── quizData.js          ← Kumpulan soal kuis (pre-test & post-test) & fungsi kalkulasi nilai
-    │
-    ├── pages/                   ← Komponen Level Halaman (Di-lazy load di App.jsx)
-    │   ├── LandingPage.jsx      ← Beranda (Hero, Daftar Kategori, Fitur, Cara Penggunaan)
-    │   ├── CategoryPage.jsx     ← Halaman daftar alat berdasarkan kategori dengan filter & sort
-    │   ├── DetailPage.jsx       ← Halaman konten spesifik alat (Fungsi, Video, Kuis, dll)
-    │   ├── TestPage.jsx         ← Menangani rute Pre-Test dan Post-Test (Timer & Kalkulasi akhir)
-    │   ├── BookmarkPage.jsx     ← Menampilkan daftar alat yang di-bookmark
-    │   ├── ProgressPage.jsx     ← Dashboard tracking nilai kuis dan alat yang dibaca
-    │   └── AdminPage.jsx        ← Form untuk Add/Edit/Delete alat (tersimpan di LocalStorage)
-    │
-    └── utils/
-        └── helpers.js           ← Kumpulan fungsi murni (slugify, generateId, badge color generator)
+- **Nama Sistem:** `OTOTOOLS`
+- **Subjudul:** `Automotive Tools Learning`
+- **Target Pengguna:** SMK Program Keahlian Teknik Otomotif (Peserta Didik / Siswa, Guru Produktif / Admin, Toolman / K3LH).
+- **Bahasa Pemrograman:** JavaScript (ES2023+ / JSX), HTML5, CSS3.
+- **Framework & Library:**
+  - **React 19.2** + **React Router DOM v7** (Single Page Application / SPA)
+  - **Vite 8.1** (Build tool & dev server)
+  - **Tailwind CSS v4** (`@tailwindcss/vite`) + Custom CSS Design Tokens (`src/index.css`)
+  - **Lucide React** (ikon) & **Framer Motion** (animasi)
+  - **Supabase JS (`@supabase/supabase-js`)** untuk koneksi PostgreSQL & Auth (dengan fallback otomatis ke `localStorage` bila `.env` belum diisi)
+- **Aset Branding:**
+  - Logo & Favicon: `public/logo.png` (di-copy dari `Orbiting Tools Gear Logo.png`)
+  - Foto Peralatan: 31 foto asli di `public/images/tools/` (`01_Kunci_Pas.png` s.d. `31_Piston_Ring_Compressor.jpeg`)
+
+---
+
+## 2. Struktur Halaman & Fitur Utama
+
+### A. Tampilan Siswa (`SISWA`)
+- Header atas ringkas dengan 5 tab utama (`Katalog`, `K3LH`, `Jobsheet`, `Ujian CBT`, `Rapor`) + sub-tab kontekstual kategori.
+- Ikon header clean tanpa outline (`Search`, `Bookmark`, `Dark Mode`, dan `Profil`).
+- **Katalog & Detail Alat (`/`, `/katalog`, `/kategori/:slug`, `/alat/:id`):**
+  - 5 kategori kurikulum & 31 alat bengkel otomotif lengkap dengan fungsi, prinsip kerja, SOP penggunaan, K3LH, kesalahan umum, perawatan 5R, video demonstrasi YouTube (`youtube-nocookie.com` + tombol *Buka di YouTube*), catatan belajar pribadi, dan mini kuis.
+  - Lightbox zoom gambar (`ImageZoom.jsx`) dengan kontrol `+`, `-`, `100%`, dan `Esc`.
+- **K3LH & Kalkulator Torsi (`/k3lh`):** APD wajib, budaya 5R, piramida keselamatan, prosedur darurat, tabel referensi momen torsi, dan kalkulator konversi torsi (`Nm`, `kgf.m`, `lbf.ft`).
+- **Jobsheet / LKPD Praktikum (`/jobsheet`):** Checklist langkah praktikum interaktif, catatan praktikan, dan siap cetak (`Print`).
+- **Ujian CBT (`/pre-test`, `/post-test`):** Pengacakan soal dari bank soal alat + bank soal umum, timer ujian, batas tuntas KKM, dan penyimpanan riwayat nilai.
+- **Rapor & Analitik (`/progres`):** Perhitungan progres belajar dan analisis **N-Gain** (Pre-Test vs Post-Test).
+
+### B. Tampilan Guru / Admin & Toolman (`GURU / ADMIN`, `TOOLMAN / K3`)
+- Sidebar navigasi + topbar kontrol + akses ke **Studio Manajemen Konten Guru (`/admin`)**.
+- **Full CRUD Studio Guru (dengan Fullscreen Split-Screen & Live Preview):**
+  1. **Peralatan & Gambar:** Tambah/edit/hapus alat, upload/ganti gambar, dan **Auto-Crop Whitespace** (`src/utils/imageProcessor.js`) + pengaturan posisi/skala/latar gambar (`ToolImage.jsx`).
+  2. **Kategori:** CRUD kategori kurikulum, ikon, badge, dan deskripsi.
+  3. **Jobsheet LKPD:** CRUD lembar kerja praktikum beserta APD, alat wajib, dan langkah SOP.
+  4. **K3LH & Torsi:** CRUD item K3LH dan tabel referensi torsi.
+  5. **Bank Soal CBT:** Pengaturan jumlah soal, durasi, KKM, serta CRUD bank soal umum.
+  6. **Pengaturan Sistem & SQL:** Ubah nama portal, subjudul, nama sekolah, tahun ajaran, **Backup/Restore JSON**, **Reset Default**, serta **Status & Sinkronisasi 1-Klik ke Database SQL Supabase**.
+
+---
+
+## 3. Database SQL (Supabase PostgreSQL)
+
+Skema lengkap tersedia di `supabase_schema.sql`:
+1. `categories` — Master kategori kurikulum.
+2. `tools` — Master 31+ peralatan, SOP, K3LH, video ID, `image_config` (JSONB), dan `quiz_questions` (JSONB).
+3. `app_cms_config` — Konfigurasi `appSettings`, `globalImageSettings`, `jobsheets`, `k3Data`, dan `generalQuestions`.
+4. `user_data` — Profil, bookmark, progres belajar, catatan alat, dan progres LKPD per user.
+5. `exam_attempts` — Riwayat hasil ujian CBT (`pre` & `post`).
+
+> **Catatan:** Jika variabel `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` belum diisi di `.env`, aplikasi tetap berjalan 100% normal menggunakan `localStorage`.
+
+---
+
+## 4. Kompatibilitas Cross-Device (iOS, Android, Desktop)
+
+- **iOS Safari & Safe Area:** `index.html` menggunakan `viewport-fit=cover`, `apple-mobile-web-app-capable="yes"`, dan `apple-touch-icon` (`/logo.png`).
+- **Anti Auto-Zoom iOS:** Pada layar `<= 900px` (`src/index.css`), seluruh `.input`, `.select`, dan `.textarea` menggunakan `font-size: 16px` agar Safari iOS tidak melakukan zoom otomatis saat mengetik.
+- **Responsif & Touch:** Menggunakan `100dvh`, `-webkit-overflow-scrolling: touch`, `-webkit-tap-highlight-color: transparent`, `.no-scrollbar` untuk tab horizontal, serta breakpoint mobile hingga `<= 400px` tanpa horizontal overflow.
+
+---
+
+## 5. Panduan Build & Deploy ke Hosting (cPanel / LiteSpeed / Vercel / Netlify)
+
+### A. Perintah Lokal
+```bash
+npm install
+npm run dev      # Development server
+npm run lint     # Cek kualitas kode (oxlint src)
+npm run build    # Menghasilkan folder dist/ siap produksi
 ```
 
----
-
-## 3. POSITIVE PROMPTS (Panduan Pembuatan / DO's)
-
-Jika melakukan pengembangan, penambahan fitur, atau modifikasi kode, AI harus berpegang pada panduan berikut:
-
-1. **Aesthetics & UI Design:**
-   - Gunakan desain **Minimalis, Profesional, Clean, Spacious, Elegant, dan Konsisten**.
-   - Gunakan skema warna yang *curated* dan flat (Tailwind color palette standar sangat dianjurkan, hindari warna neon atau terlalu mencolok).
-   - Pastikan teks sangat **mudah dibaca (Easy to read)**, utamakan hierarki tipografi yang jelas (Font: Inter).
-   - Pastikan antarmuka terasa "Educational" (cocok untuk institusi pendidikan resmi/formal).
-2. **Architecture & Stack:**
-   - Gunakan **Tailwind CSS v4** syntax (bukan v3). Global styling harus berada di `index.css`.
-   - Gunakan **Lucide React** untuk ikon. Jangan gunakan library ikon lain untuk menjaga konsistensi.
-   - Semua *routing* gunakan **React Router DOM**.
-   - Animasi gunakan **Framer Motion** untuk efek masuk (*fade in*, *slide up*) yang halus tapi tidak berlebihan (durasi ~0.2s - 0.4s).
-   - Data selalu persisten di **LocalStorage** melalui `AppContext`.
-3. **Content & Language:**
-   - Seluruh konten UI dan *dummy data* wajib menggunakan **Bahasa Indonesia** yang baku, baik, dan benar.
-   - **TIDAK BOLEH menggunakan Lorem Ipsum.** Gunakan data dummy yang terlihat realistis (contoh tentang teknik otomotif).
-4. **Code Quality:**
-   - Gunakan *Component Based Architecture*. Pecah komponen besar menjadi komponen kecil yang dapat di-*reuse*.
-   - Utamakan performa (gunakan `React.memo`, `useMemo`, `lazy loading` jika perlu).
-   - Setiap fitur yang menggunakan *floating UI* (modal, zoom image) pastikan memiliki tombol close atau fungsi menutup via overlay-click / tombol ESC.
-
----
-
-## 4. NEGATIVE PROMPTS (Batasan Mutlak / DON'Ts)
-
-Daftar hal-hal yang **SANGAT DILARANG** untuk diimplementasikan dalam proyek ini:
-
-1. **Desain Visual:**
-   - **DILARANG MENGGUNAKAN GRADIENTS (Gradients).** Desain harus murni *flat* dan solid.
-   - **DILARANG MENGGUNAKAN GLASSMORPHISM ATAU NEUMORPHISM.** 
-   - **DILARANG MENGGUNAKAN HEAVY SHADOWS.** Gunakan shadow yang sangat tipis (`shadow-sm`) hanya jika sangat diperlukan untuk kedalaman.
-   - **DILARANG MENGGUNAKAN NEON COLORS ATAU COLORFUL BACKGROUNDS.** Background utama harus putih/terang (`bg-white` atau `bg-gray-50`) atau warna gelap yang elegan untuk dark mode (`bg-slate-900`).
-   - **DILARANG MENGGUNAKAN ROUNDED PILLS DI MANA-MANA.** Cukup gunakan sudut membulat standar (`rounded-lg` atau `rounded-xl`), jangan `rounded-full` kecuali untuk badge kecil, indikator, atau foto profil (yang saat ini tidak ada).
-   - **DILARANG MENGGUNAKAN FANCY/OVER-THE-TOP ANIMATIONS.** Animasi cukup transisi dasar. Tidak boleh ada elemen berputar-putar kompleks, *bouncing* berlebihan, atau paralaks yang memusingkan.
-   - **DILARANG OVER-DESIGNED DASHBOARD.** Tampilan harus tetap simpel, lugas, dan seperti buku teks digital yang rapi.
-2. **Elemen UI:**
-   - **DILARANG MENGGUNAKAN EMOJI ICONS.** Gunakan hanya ikon dari `lucide-react`.
-   - **DILARANG MENGGUNAKAN CARTOON ILLUSTRATIONS.** Jika butuh ilustrasi atau gambar, gunakan gambar alat otomotif nyata atau skema vektor profesional.
-3. **Arsitektur Sistem:**
-   - **DILARANG MENGGUNAKAN BACKEND ATAU DATABASE EKSTERNAL** (No Node.js API, No Firebase, No Supabase, No MySQL). Semua murni frontend.
-   - Jangan tambahkan sistem *Authentication/Login* (Aplikasi ini berjalan lokal di proyektor guru).
+### B. Deploy ke Shared Hosting / cPanel (LiteSpeed / Apache)
+Karena aplikasi ini adalah **Static SPA**, server **tidak memerlukan Node.js**. Folder `dist/` sudah dilengkapi `dist/.htaccess` untuk menangani routing SPA.
+1. **Via `rsync` (SSH):**
+   ```bash
+   rsync -avz --delete -e "ssh" ./dist/ <user>@<host>:/home/<user>/<document_root_domain>/
+   ```
+2. **Via Git di cPanel:**
+   - Clone repo `https://github.com/found-id/pembelajaran-smkn1.git`
+   - Arahkan **Document Root** domain/subdomain di cPanel ke folder `dist/`.
