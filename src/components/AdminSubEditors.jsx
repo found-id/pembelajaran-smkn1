@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
   Plus, Edit2, Trash2, Save, X, Maximize2, Minimize2, RotateCcw,
-  Database, RefreshCw, CheckCircle2, CloudOff
+  Database, RefreshCw, CheckCircle2, CloudOff, KeyRound
 } from 'lucide-react';
 import { generateId, slugify } from '../utils/helpers';
 
@@ -1388,12 +1388,16 @@ export const SystemSettingsManager = ({
   onUpdateAppSettings,
   onResetAllCms,
   sqlConnected,
+  mysqlConnected,
   sqlSyncing,
   lastSqlSync,
   onSyncAllToSql,
+  adminToken,
+  onVerifyAdminToken,
   askConfirm,
 }) => {
   const [form, setForm] = useState({ ...appSettings });
+  const [tokenDraft, setTokenDraft] = useState(adminToken || '');
 
   const handleSave = (e) => {
     e.preventDefault();
@@ -1463,16 +1467,16 @@ export const SystemSettingsManager = ({
       </form>
 
       <div className="lg:col-span-5 space-y-5">
-        {/* Database SQL Supabase Sync Card */}
+        {/* Database SQL Sync Card */}
         <div className="panel">
           <div className="panel-header">
             <h3 className="flex items-center gap-2">
               <Database size={15} style={{ color: 'var(--accent)' }} />
-              Sinkronisasi Database SQL
+              Database SQL Server
             </h3>
             <span className={`badge ${sqlConnected ? 'badge-success' : 'badge-warning'}`}>
               {sqlConnected ? (
-                <><CheckCircle2 size={11} /> Terhubung SQL</>
+                <><CheckCircle2 size={11} /> {mysqlConnected ? 'MySQL Aktif' : 'SQL Aktif'}</>
               ) : (
                 <><CloudOff size={11} /> Mode Lokal</>
               )}
@@ -1480,10 +1484,40 @@ export const SystemSettingsManager = ({
           </div>
           <div className="panel-body space-y-3">
             <p className="text-[12.5px] leading-relaxed m-0" style={{ color: 'var(--text-secondary)' }}>
-              {sqlConnected
-                ? 'Setiap perubahan peralatan, kategori, gambar auto-crop, LKPD, K3LH, dan Bank Soal CBT otomatis disinkronkan ke tabel PostgreSQL Supabase.'
-                : 'Aplikasi berjalan penuh secara lokal. Untuk mengaktifkan sinkronisasi multi-perangkat SQL, isi VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY di .env lalu jalankan supabase_schema.sql.'}
+              {mysqlConnected
+                ? 'Terhubung langsung ke database MySQL server (foundsho_ototools). Masukkan Token Admin Guru sekali pada perangkat ini agar setiap perubahan tersimpan permanen di server.'
+                : sqlConnected
+                  ? 'Terhubung ke database PostgreSQL Supabase.'
+                  : 'Mode pengembangan lokal aktif (localStorage). Saat di-deploy ke server hosting, aplikasi otomatis terhubung ke MySQL.'}
             </p>
+
+            <div>
+              <label className="form-label flex items-center justify-between">
+                <span>Token Admin SQL (Guru)</span>
+                {adminToken && (
+                  <span className="text-[11px] font-bold" style={{ color: 'var(--k3-green)' }}>
+                    Tersimpan di perangkat
+                  </span>
+                )}
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="password"
+                  value={tokenDraft}
+                  onChange={(e) => setTokenDraft(e.target.value)}
+                  className="input tabular flex-1"
+                  placeholder="Tempel Token Admin..."
+                />
+                <button
+                  type="button"
+                  onClick={() => onVerifyAdminToken && onVerifyAdminToken(tokenDraft)}
+                  className="btn shrink-0"
+                >
+                  <KeyRound size={13} /> Simpan Token
+                </button>
+              </div>
+            </div>
+
             {lastSqlSync && (
               <div className="text-[11.5px] tabular" style={{ color: 'var(--text-muted)' }}>
                 Sinkronisasi terakhir: {new Date(lastSqlSync).toLocaleString('id-ID')}

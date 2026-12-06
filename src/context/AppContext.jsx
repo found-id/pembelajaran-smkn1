@@ -12,6 +12,7 @@ import {
 } from '../data/workshopData';
 import { DEFAULT_IMAGE_CONFIG } from '../utils/imageProcessor';
 import { supabase } from '../lib/supabase';
+import { getAdminToken, setAdminToken, sqlApiRequest } from '../lib/sqlClient';
 
 const AppContext = createContext(null);
 
@@ -227,9 +228,11 @@ export const AppProvider = ({ children }) => {
     safeReadStorage('smk_jobsheets', {})
   );
 
-  // Search & SQL Sync status
+  // Search & SQL Sync status (Native MySQL /api.php + optional Supabase)
   const [searchQuery, setSearchQuery] = useState('');
-  const sqlConnected = Boolean(supabase);
+  const [mysqlConnected, setMysqlConnected] = useState(false);
+  const [adminToken, setAdminTokenState] = useState(() => getAdminToken());
+  const sqlConnected = mysqlConnected || Boolean(supabase);
   const [sqlSyncing, setSqlSyncing] = useState(false);
   const [lastSqlSync, setLastSqlSync] = useState(() => localStorage.getItem('smk_last_sql_sync') || null);
 
@@ -283,13 +286,55 @@ export const AppProvider = ({ children }) => {
     });
   }, []);
 
-  // Supabase initial pull (CMS tables + User Data) if configured
+  // Native MySQL (/api.php) + optional Supabase initial pull on mount
   useEffect(() => {
-    if (!supabase) return;
     let mounted = true;
     (async () => {
+      // A. Try native cPanel MySQL API (/api.php?action=bootstrap)
       try {
-        // 1. Pull global CMS tables (public read via RLS)
+        const boot = await sqlApiRequest('bootstrap');
+        if (mounted && boot?.ok && boot?.connected) {
+          setMysqlConnected(true);
+          if (Array.isArray(boot.categories) && boot.categories.length > 0) {
+            setAllCategories(boot.categories);
+          }
+          if (Array.isArray(boot.tools) && boot.tools.length > 0) {
+            setCustomTools(
+              boot.tools.map((t) => ({
+                ...t,
+                imageConfig: t.imageConfig || DEFAULT_IMAGE_CONFIG,
+              }))
+            );
+          }
+          if (Array.isArray(boot.deletedToolIds)) {
+            setDeletedToolIds(boot.deletedToolIds);
+          }
+          if (boot.config && typeof boot.config === 'object') {
+            if (boot.config.appSettings) {
+              setAppSettings((prev) => ({ ...prev, ...boot.config.appSettings }));
+            }
+            if (boot.config.globalImageSettings) {
+              setGlobalImageSettings((prev) => ({ ...prev, ...boot.config.globalImageSettings }));
+            }
+            if (Array.isArray(boot.config.jobsheets) && boot.config.jobsheets.length > 0) {
+              setAllJobsheets(boot.config.jobsheets);
+            }
+            if (boot.config.k3Data && typeof boot.config.k3Data === 'object') {
+              setK3Data((prev) => ({ ...prev, ...boot.config.k3Data }));
+            }
+            if (Array.isArray(boot.config.generalQuestions) && boot.config.generalQuestions.length > 0) {
+              setGeneralQuestions(boot.config.generalQuestions);
+            }
+          }
+          return;
+        }
+      } catch {
+        // Fallback to Supabase or localStorage
+      }
+
+      // B. Optional Supabase fallback
+      if (!supabase) return;
+      try {
         const [catRes, toolRes, cfgRes] = await Promise.all([
           supabase.from('categories').select('*').order('sort_order', { ascending: true }),
           supabase.from('tools').select('*'),
@@ -324,7 +369,6 @@ export const AppProvider = ({ children }) => {
           });
         }
 
-        // 2. Pull authenticated user progress
         const { data: sessionData } = await supabase.auth.getSession();
         const user = sessionData?.session?.user;
         if (user && mounted) {
@@ -358,8 +402,48 @@ export const AppProvider = ({ children }) => {
     };
   }, []);
 
-  // Silent SQL upsert helpers for CMS mutations
+  const verifyAndSaveAdminToken = useCallback(async (rawToken) => {
+    const clean = String(rawToken || '').trim();
+    if (!clean) {
+      setAdminToken('');
+      setAdminTokenState('');
+      showToast('Token Admin SQL dihapus dari perangkat ini', 'info');
+      return { ok: true };
+    }
+    try {
+      const res = await sqlApiRequest('verify_token', { method: 'POST', token: clean });
+      if (res.unavailable) {
+        setAdminToken(clean);
+        setAdminTokenState(clean);
+        showToast('Token disimpan secara lokal (mode dev)', 'info');
+        return { ok: true };
+      }
+      if (!res.ok) {
+        showToast(res.error || 'Token Admin SQL tidak valid', 'error');
+        return { ok: false, error: res.error };
+      }
+      setAdminToken(clean);
+      setAdminTokenState(clean);
+      showToast('Token Admin SQL valid — akses tulis database aktif', 'success');
+      return { ok: true, actor: res.actor };
+    } catch {
+      showToast('Gagal memverifikasi Token Admin SQL', 'error');
+      return { ok: false };
+    }
+  }, [showToast]);
+
+  // SQL upsert helpers for CMS mutations (MySQL /api.php + Supabase)
   const pushCmsConfigToSql = useCallback(async (configKey, payload) => {
+    if (mysqlConnected) {
+      const res = await sqlApiRequest('upsert_config', {
+        method: 'POST',
+        body: { key: configKey, payload },
+      }).catch(() => null);
+      if (res?.status === 401) {
+        showToast('Perubahan disimpan lokal. Masukkan Token Admin di Pengaturan Sistem untuk menyimpan ke SQL Server.', 'warning');
+      }
+      return;
+    }
     if (!supabase) return;
     try {
       await supabase.from('app_cms_config').upsert({
@@ -368,27 +452,47 @@ export const AppProvider = ({ children }) => {
         updated_at: new Date().toISOString(),
       });
     } catch {
-      // keep local state even if offline / unauthenticated
+      // keep local state
     }
-  }, []);
+  }, [mysqlConnected, showToast]);
 
   const pushToolToSql = useCallback(async (tool, isDeleted = false) => {
+    if (mysqlConnected) {
+      const res = await sqlApiRequest('upsert_tool', {
+        method: 'POST',
+        body: { tool, isDeleted },
+      }).catch(() => null);
+      if (res?.status === 401) {
+        showToast('Disimpan lokal. Masukkan Token Admin di Pengaturan Sistem untuk menyimpan ke SQL Server.', 'warning');
+      }
+      return;
+    }
     if (!supabase) return;
     try {
       await supabase.from('tools').upsert(mapToolToSql(tool, isDeleted));
     } catch {
       // silent fallback
     }
-  }, []);
+  }, [mysqlConnected, showToast]);
 
   const pushCategoryToSql = useCallback(async (cat, sortOrder = 0) => {
+    if (mysqlConnected) {
+      const res = await sqlApiRequest('upsert_category', {
+        method: 'POST',
+        body: { category: cat, sortOrder },
+      }).catch(() => null);
+      if (res?.status === 401) {
+        showToast('Disimpan lokal. Masukkan Token Admin di Pengaturan Sistem untuk menyimpan ke SQL Server.', 'warning');
+      }
+      return;
+    }
     if (!supabase) return;
     try {
       await supabase.from('categories').upsert(mapCategoryToSql(cat, sortOrder));
     } catch {
       // silent fallback
     }
-  }, []);
+  }, [mysqlConnected, showToast]);
 
   // Sync to localStorage
   useEffect(() => {
@@ -609,11 +713,27 @@ export const AppProvider = ({ children }) => {
 
   const savePreTestScore = useCallback((score, total, answersPayload = {}) => {
     const percentage = Math.round((score / Math.max(1, total)) * 100);
+    const grade = percentage >= 90 ? 'A' : percentage >= 80 ? 'B' : percentage >= 70 ? 'C' : percentage >= 60 ? 'D' : 'E';
     setProgress((prev) => ({
       ...prev,
       preTestScore: { score, total, percentage, date: new Date().toISOString() },
     }));
-    if (supabase) {
+    if (mysqlConnected) {
+      sqlApiRequest('save_attempt', {
+        method: 'POST',
+        body: {
+          student_name: userProfile.name,
+          student_class: userProfile.kelas,
+          student_nis: userProfile.nisNip,
+          exam_mode: 'pre',
+          score,
+          total_questions: total,
+          percentage,
+          grade,
+          answers: answersPayload,
+        },
+      }).catch(() => {});
+    } else if (supabase) {
       supabase.auth.getSession().then(({ data }) => {
         const uid = data?.session?.user?.id;
         if (uid) {
@@ -625,22 +745,38 @@ export const AppProvider = ({ children }) => {
             score,
             total_questions: total,
             percentage,
-            grade: percentage >= 90 ? 'A' : percentage >= 80 ? 'B' : percentage >= 70 ? 'C' : percentage >= 60 ? 'D' : 'E',
+            grade,
             answers: answersPayload,
-          }).then(() => { });
+          }).then(() => {});
         }
       });
     }
     showToast(`Hasil Pre-Test tersimpan (${percentage}%)`, 'success');
-  }, [showToast, userProfile.kelas, userProfile.name]);
+  }, [mysqlConnected, showToast, userProfile.kelas, userProfile.name, userProfile.nisNip]);
 
   const savePostTestScore = useCallback((score, total, answersPayload = {}) => {
     const percentage = Math.round((score / Math.max(1, total)) * 100);
+    const grade = percentage >= 90 ? 'A' : percentage >= 80 ? 'B' : percentage >= 70 ? 'C' : percentage >= 60 ? 'D' : 'E';
     setProgress((prev) => ({
       ...prev,
       postTestScore: { score, total, percentage, date: new Date().toISOString() },
     }));
-    if (supabase) {
+    if (mysqlConnected) {
+      sqlApiRequest('save_attempt', {
+        method: 'POST',
+        body: {
+          student_name: userProfile.name,
+          student_class: userProfile.kelas,
+          student_nis: userProfile.nisNip,
+          exam_mode: 'post',
+          score,
+          total_questions: total,
+          percentage,
+          grade,
+          answers: answersPayload,
+        },
+      }).catch(() => {});
+    } else if (supabase) {
       supabase.auth.getSession().then(({ data }) => {
         const uid = data?.session?.user?.id;
         if (uid) {
@@ -652,14 +788,14 @@ export const AppProvider = ({ children }) => {
             score,
             total_questions: total,
             percentage,
-            grade: percentage >= 90 ? 'A' : percentage >= 80 ? 'B' : percentage >= 70 ? 'C' : percentage >= 60 ? 'D' : 'E',
+            grade,
             answers: answersPayload,
-          }).then(() => { });
+          }).then(() => {});
         }
       });
     }
     showToast(`Hasil Post-Test tersimpan (${percentage}%)`, 'success');
-  }, [showToast, userProfile.kelas, userProfile.name]);
+  }, [mysqlConnected, showToast, userProfile.kelas, userProfile.name, userProfile.nisNip]);
 
   // ==================== FULL CMS CRUD OPERATIONS ====================
   // 1. Tools CRUD
@@ -694,11 +830,13 @@ export const AppProvider = ({ children }) => {
     if (isBuiltIn) {
       setDeletedToolIds((prev) => (prev.includes(toolId) ? prev : [...prev, toolId]));
       if (target) pushToolToSql(target, true);
+    } else if (mysqlConnected) {
+      sqlApiRequest('delete_tool', { method: 'POST', body: { id: toolId, soft: false } }).catch(() => {});
     } else if (supabase) {
       supabase.from('tools').delete().eq('id', toolId).then(() => {});
     }
     showToast('Item peralatan berhasil dihapus', 'info');
-  }, [allTools, pushToolToSql, showToast]);
+  }, [allTools, mysqlConnected, pushToolToSql, showToast]);
 
   const restoreDefaultTool = useCallback((toolId) => {
     const def = defaultTools.find((t) => t.id === toolId);
@@ -726,11 +864,13 @@ export const AppProvider = ({ children }) => {
 
   const deleteCategory = useCallback((catId) => {
     setAllCategories((prev) => prev.filter((c) => c.id !== catId));
-    if (supabase) {
+    if (mysqlConnected) {
+      sqlApiRequest('delete_category', { method: 'POST', body: { id: catId } }).catch(() => {});
+    } else if (supabase) {
       supabase.from('categories').delete().eq('id', catId).then(() => {});
     }
     showToast('Kategori berhasil dihapus', 'info');
-  }, [showToast]);
+  }, [mysqlConnected, showToast]);
 
   // 3. Jobsheets CRUD
   const saveJobsheet = useCallback((js) => {
@@ -786,10 +926,48 @@ export const AppProvider = ({ children }) => {
     showToast('Butir soal ujian dihapus', 'info');
   }, [pushCmsConfigToSql, showToast]);
 
-  // 5b. One-Click Full SQL Sync / Seed (Categories + 31 Tools + Jobsheets + K3LH + CBT + Settings)
+  // 5b. One-Click Full SQL Sync / Seed (MySQL /api.php or Supabase)
   const syncAllToSql = useCallback(async () => {
+    if (mysqlConnected) {
+      setSqlSyncing(true);
+      try {
+        const nowIso = new Date().toISOString();
+        const deletedTools = deletedToolIds
+          .map((id) => defaultTools.find((t) => t.id === id))
+          .filter(Boolean);
+        const res = await sqlApiRequest('sync_all', {
+          method: 'POST',
+          body: {
+            categories: allCategories,
+            tools: allTools,
+            deletedTools,
+            configs: {
+              appSettings,
+              globalImageSettings,
+              jobsheets: allJobsheets,
+              k3Data,
+              generalQuestions,
+            },
+          },
+        });
+        if (!res?.ok) {
+          showToast(res?.error || 'Gagal menyinkronkan ke Database MySQL (periksa Token Admin)', 'error');
+          return { ok: false, error: res?.error };
+        }
+        setLastSqlSync(nowIso);
+        localStorage.setItem('smk_last_sql_sync', nowIso);
+        showToast(`Sinkronisasi MySQL berhasil (${allCategories.length} kategori, ${allTools.length} alat, LKPD, K3LH & CBT)`, 'success');
+        return { ok: true };
+      } catch (e) {
+        showToast(`Kesalahan koneksi SQL: ${e.message}`, 'error');
+        return { ok: false, error: e.message };
+      } finally {
+        setSqlSyncing(false);
+      }
+    }
+
     if (!supabase) {
-      showToast('Koneksi SQL belum dikonfigurasi. Isi VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY di file .env', 'warning');
+      showToast('Koneksi SQL belum dikonfigurasi pada environment ini.', 'warning');
       return { ok: false, reason: 'no_env' };
     }
     setSqlSyncing(true);
@@ -839,7 +1017,7 @@ export const AppProvider = ({ children }) => {
     } finally {
       setSqlSyncing(false);
     }
-  }, [allCategories, allJobsheets, allTools, appSettings, deletedToolIds, generalQuestions, globalImageSettings, k3Data, showToast]);
+  }, [allCategories, allJobsheets, allTools, appSettings, deletedToolIds, generalQuestions, globalImageSettings, k3Data, mysqlConnected, showToast]);
 
   // 6. Full System Backup Export / Import / Factory Reset
   const importFullBackup = useCallback((payload) => {
@@ -996,7 +1174,8 @@ export const AppProvider = ({ children }) => {
     searchQuery, searchResults, handleSearch,
     getToolById, getToolsByCategory, getCategoryById,
     viewedCount, viewedPercentage,
-    sqlConnected, sqlSyncing, lastSqlSync, syncAllToSql,
+    sqlConnected, mysqlConnected, sqlSyncing, lastSqlSync, syncAllToSql,
+    adminToken, verifyAndSaveAdminToken,
     toasts, showToast, dismissToast,
     confirmState, askConfirm,
   };

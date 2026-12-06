@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, Wrench, ShieldCheck, ClipboardCheck, GraduationCap,
+  LayoutDashboard, Wrench, ShieldCheck, ClipboardCheck,
   Settings2, Search, ChevronDown, Menu, X, Sun, Moon, Monitor,
   Maximize, Minimize, User, CircleHelp, LogIn, CheckCircle2,
   AlertTriangle, Info, ArrowRight, Bookmark, LayoutGrid, FileCheck2,

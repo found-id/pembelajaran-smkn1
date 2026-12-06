@@ -1,21 +1,32 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { GraduationCap, LogIn, UserPlus, Sun, Moon, ArrowLeft, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { KeyRound, LogIn, UserPlus, Sun, Moon, ArrowLeft, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { sqlApiRequest, setAdminToken } from '../lib/sqlClient';
 import { useApp } from '../context/AppContext';
 
 const LoginPage = () => {
   const navigate = useNavigate();
-  const { darkMode, toggleDarkMode, updateUserProfile, switchDemoProfile, userProfile, appSettings } = useApp();
+  const {
+    darkMode,
+    toggleDarkMode,
+    updateUserProfile,
+    switchDemoProfile,
+    userProfile,
+    appSettings,
+    mysqlConnected,
+    verifyAndSaveAdminToken,
+  } = useApp();
 
   const [mode, setMode] = useState('school'); // school | cloud
-  const [cloudAction, setCloudAction] = useState('signin'); // signin | signup
+  const [cloudAction, setCloudAction] = useState('token'); // token | signin | signup
   const [nameInput, setNameInput] = useState(userProfile.name || '');
   const [kelasInput, setKelasInput] = useState(userProfile.kelas || 'XI TKRO 1');
   const [nisInput, setNisInput] = useState(userProfile.nisNip || '');
   const [roleSelect, setRoleSelect] = useState(userProfile.roleCode || 'SISWA');
 
-  // Optional Supabase Cloud Auth fields
+  // SQL / Cloud Auth fields
+  const [tokenInput, setTokenInput] = useState('');
   const [cloudFullName, setCloudFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -45,12 +56,69 @@ const LoginPage = () => {
     e.preventDefault();
     setError(null);
     setSuccessMsg(null);
-    if (!supabase) {
-      setError('Database SQL Cloud belum dikonfigurasi di file .env. Gunakan Sesi Kelas / Lokal atau Akses Cepat di bawah.');
-      return;
-    }
     setLoading(true);
     try {
+      // 1. Direct Admin Token login (cPanel MySQL Server)
+      if (cloudAction === 'token') {
+        const res = await verifyAndSaveAdminToken(tokenInput);
+        if (!res.ok) {
+          setError(res.error || 'Token Admin SQL tidak valid.');
+          return;
+        }
+        updateUserProfile({
+          name: nameInput.trim() || 'Guru Produktif Otomotif',
+          roleCode: 'GURU / ADMIN',
+          role: 'Guru Pengampu & Admin SQL',
+        });
+        navigate('/admin');
+        return;
+      }
+
+      // 2. Native MySQL Email/Password Auth (/api.php)
+      if (mysqlConnected) {
+        if (cloudAction === 'signup') {
+          const res = await sqlApiRequest('auth_register', {
+            method: 'POST',
+            body: {
+              fullName: cloudFullName.trim(),
+              email: email.trim(),
+              password,
+              adminToken: tokenInput.trim(),
+            },
+          });
+          if (!res.ok) throw new Error(res.error || 'Gagal mendaftarkan akun Guru SQL.');
+          if (res.token) setAdminToken(res.token);
+          updateUserProfile({
+            name: res.user?.name || cloudFullName.trim(),
+            email: res.user?.email || email.trim(),
+            roleCode: 'GURU / ADMIN',
+            role: 'Guru Terautentikasi SQL',
+          });
+          navigate('/admin');
+          return;
+        }
+
+        const res = await sqlApiRequest('auth_login', {
+          method: 'POST',
+          body: { email: email.trim(), password },
+        });
+        if (!res.ok) throw new Error(res.error || 'Email atau kata sandi salah.');
+        if (res.token) setAdminToken(res.token);
+        updateUserProfile({
+          name: res.user?.name || email.split('@')[0],
+          email: res.user?.email || email.trim(),
+          roleCode: 'GURU / ADMIN',
+          role: 'Guru Terautentikasi SQL',
+        });
+        navigate('/admin');
+        return;
+      }
+
+      // 3. Fallback to Supabase if configured
+      if (!supabase) {
+        setError('Server MySQL lokal belum aktif. Gunakan Sesi Kelas / Lokal atau Akses Cepat di bawah.');
+        return;
+      }
       if (cloudAction === 'signup') {
         const { error: signUpErr } = await supabase.auth.signUp({
           email,
@@ -68,7 +136,7 @@ const LoginPage = () => {
         navigate('/admin');
       }
     } catch (err) {
-      setError(err.message || 'Gagal autentikasi akun cloud.');
+      setError(err.message || 'Gagal autentikasi akun SQL.');
     } finally {
       setLoading(false);
     }
@@ -154,7 +222,7 @@ const LoginPage = () => {
                 color: mode === 'cloud' ? 'var(--text-main)' : 'var(--text-muted)',
               }}
             >
-              Akun Cloud Guru
+              Akses Admin SQL Guru
             </button>
           </div>
 
@@ -242,66 +310,103 @@ const LoginPage = () => {
             </form>
           ) : (
             <form onSubmit={handleCloudSubmit} className="space-y-3.5">
-              {cloudAction === 'signup' && (
+              <div className="flex flex-wrap gap-1.5 mb-1">
+                {[
+                  { id: 'token', label: 'Token Admin' },
+                  { id: 'signin', label: 'Login Email' },
+                  { id: 'signup', label: 'Daftar Guru' },
+                ].map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      setCloudAction(t.id);
+                      setError(null);
+                      setSuccessMsg(null);
+                    }}
+                    className={`pill-btn !py-1 !px-2.5 !text-[11.5px] ${cloudAction === t.id ? 'active' : ''}`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+
+              {cloudAction === 'token' ? (
                 <div>
-                  <label className="form-label">Nama Lengkap Guru / Instruktur</label>
+                  <label className="form-label">Token Admin Sekolah (Akses Tulis Database SQL)</label>
                   <input
-                    type="text"
+                    type="password"
                     required
-                    value={cloudFullName}
-                    onChange={(e) => setCloudFullName(e.target.value)}
-                    className="input"
-                    placeholder="Contoh: Budi Santoso, S.Pd"
+                    value={tokenInput}
+                    onChange={(e) => setTokenInput(e.target.value)}
+                    className="input tabular"
+                    placeholder="Tempel Token Admin dari administrator..."
                   />
                 </div>
+              ) : (
+                <>
+                  {cloudAction === 'signup' && (
+                    <>
+                      <div>
+                        <label className="form-label">Nama Lengkap Guru / Instruktur</label>
+                        <input
+                          type="text"
+                          required
+                          value={cloudFullName}
+                          onChange={(e) => setCloudFullName(e.target.value)}
+                          className="input"
+                          placeholder="Contoh: Ibu Hajar, S.Pd"
+                        />
+                      </div>
+                      <div>
+                        <label className="form-label">Token Admin Sekolah (Verifikasi Guru)</label>
+                        <input
+                          type="password"
+                          required
+                          value={tokenInput}
+                          onChange={(e) => setTokenInput(e.target.value)}
+                          className="input tabular"
+                          placeholder="Wajib diisi saat pendaftaran baru"
+                        />
+                      </div>
+                    </>
+                  )}
+                  <div>
+                    <label className="form-label">Email Guru Sekolah</label>
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="input"
+                      placeholder="guru@smk-otomotif.sch.id"
+                    />
+                  </div>
+                  <div>
+                    <label className="form-label">Kata Sandi</label>
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="input"
+                      placeholder="Minimal 6 karakter"
+                    />
+                  </div>
+                </>
               )}
-              <div>
-                <label className="form-label">Email Guru Sekolah</label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="input"
-                  placeholder="guru@smk-otomotif.sch.id"
-                />
-              </div>
-              <div>
-                <label className="form-label">Kata Sandi</label>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="input"
-                  placeholder="Minimal 6 karakter"
-                />
-              </div>
+
               <button type="submit" disabled={loading} className="btn btn-primary btn-lg w-full mt-2">
-                {cloudAction === 'signup' ? <UserPlus size={16} /> : <LogIn size={16} />}
+                {cloudAction === 'token' ? <KeyRound size={16} /> : cloudAction === 'signup' ? <UserPlus size={16} /> : <LogIn size={16} />}
                 {loading
-                  ? 'Memproses...'
-                  : cloudAction === 'signup'
-                    ? 'Daftar Akun Cloud Guru'
-                    : 'Masuk Cloud SQL'}
+                  ? 'Memverifikasi...'
+                  : cloudAction === 'token'
+                    ? 'Aktifkan Token & Buka Studio Guru'
+                    : cloudAction === 'signup'
+                      ? 'Daftarkan Akun Guru SQL'
+                      : 'Masuk Akun Guru SQL'}
               </button>
-              <div className="text-center pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCloudAction((prev) => (prev === 'signin' ? 'signup' : 'signin'));
-                    setError(null);
-                    setSuccessMsg(null);
-                  }}
-                  className="text-[12px] font-semibold bg-transparent border-none cursor-pointer underline"
-                  style={{ color: 'var(--accent)' }}
-                >
-                  {cloudAction === 'signin'
-                    ? 'Belum punya akun Cloud Guru? Daftar di sini'
-                    : 'Sudah punya akun? Masuk sekarang'}
-                </button>
-              </div>
             </form>
           )}
 

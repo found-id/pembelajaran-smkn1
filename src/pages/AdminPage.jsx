@@ -242,9 +242,12 @@ const AdminPage = () => {
     importFullBackup,
     resetAllCmsToDefault,
     sqlConnected,
+    mysqlConnected,
     sqlSyncing,
     lastSqlSync,
     syncAllToSql,
+    adminToken,
+    verifyAndSaveAdminToken,
     showToast,
     askConfirm,
   } = useApp();
@@ -824,9 +827,12 @@ const AdminPage = () => {
           onUpdateAppSettings={updateAppSettings}
           onResetAllCms={resetAllCmsToDefault}
           sqlConnected={sqlConnected}
+          mysqlConnected={mysqlConnected}
           sqlSyncing={sqlSyncing}
           lastSqlSync={lastSqlSync}
           onSyncAllToSql={syncAllToSql}
+          adminToken={adminToken}
+          onVerifyAdminToken={verifyAndSaveAdminToken}
           askConfirm={askConfirm}
         />
       )}
