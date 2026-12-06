@@ -1,8 +1,9 @@
 # OTOTOOLS — Automotive Tools Learning (Project Memory & Documentation)
 
 > **Terakhir diperbarui:** 2026-12-06  
+> **Domain Produksi Live:** `https://ototools.foundshodiq.my.id` (SSL Let's Encrypt Wildcard + Force HTTPS 301)  
 > **Repository GitHub:** `https://github.com/found-id/pembelajaran-smkn1.git` (Branch: `main`)  
-> **Status:** Siap Produksi (`dist/` sudah ter-build beserta `dist/.htaccess`)
+> **Database Produksi:** MySQL `foundsho_ototools` via `dist/api.php` (PHP 8.3 PDO, dilindungi Token Admin di luar docroot)
 
 ---
 
@@ -49,16 +50,21 @@
 
 ---
 
-## 3. Database SQL (Supabase PostgreSQL)
+## 3. Database SQL (MySQL Produksi & Supabase Opsional)
 
-Skema lengkap tersedia di `supabase_schema.sql`:
-1. `categories` — Master kategori kurikulum.
-2. `tools` — Master 31+ peralatan, SOP, K3LH, video ID, `image_config` (JSONB), dan `quiz_questions` (JSONB).
-3. `app_cms_config` — Konfigurasi `appSettings`, `globalImageSettings`, `jobsheets`, `k3Data`, dan `generalQuestions`.
-4. `user_data` — Profil, bookmark, progres belajar, catatan alat, dan progres LKPD per user.
-5. `exam_attempts` — Riwayat hasil ujian CBT (`pre` & `post`).
+### A. MySQL Server Produksi (`foundsho_ototools` — Aktif di `ototools.foundshodiq.my.id`)
+- Endpoint REST API: `public/api.php` (ter-copy ke `dist/api.php`, berjalan di `ea-php83`).
+- File konfigurasi kredensial & token disimpan **di luar document root** pada `/home/foundsho/.ototools-env.php` (`chmod 600`) dan `/home/foundsho/.smk-admin-token` (`chmod 600`) — **tidak pernah** masuk ke git maupun `dist/`.
+- **5 Tabel SQL Aktif (`InnoDB`, `utf8mb4`):**
+  1. `categories` — 5 kategori kurikulum.
+  2. `tools` — 31 peralatan otomotif, SOP, K3LH, video ID, `image_config`, dan `quiz_questions` (mendukung auto-save gambar upload ke `/uploads/`).
+  3. `app_cms_config` — Konfigurasi `appSettings`, `globalImageSettings`, `jobsheets` (5 LKPD), `k3Data`, dan `generalQuestions` (8 soal umum).
+  4. `exam_attempts` — Pencatatan nilai ujian Pre-Test & Post-Test siswa.
+  5. `teachers` — Akun Guru terautentikasi SQL (`password_hash` + Bearer/Admin Token).
+- **Keamanan Endpoint Tulis:** Semua aksi tulis (`upsert_tool`, `delete_tool`, `upsert_category`, `delete_category`, `upsert_config`, `sync_all`, `auth_register`) wajib menyertakan header `X-Admin-Token` yang valid (fail-closed `HTTP 401` bila tanpa token).
 
-> **Catatan:** Jika variabel `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` belum diisi di `.env`, aplikasi tetap berjalan 100% normal menggunakan `localStorage`.
+### B. Skema PostgreSQL Supabase (Opsional)
+Skema alternatif juga tetap tersedia di `supabase_schema.sql`, dan saat mode development lokal tanpa backend PHP/Supabase aplikasi tetap berjalan 100% normal via `localStorage`.
 
 ---
 
