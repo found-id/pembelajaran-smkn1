@@ -1,0 +1,782 @@
+import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import defaultTools from '../data/tools';
+import defaultCategories from '../data/categories';
+import { additionalQuestions as defaultGeneralQuestions } from '../data/quizData';
+import {
+  jobsheets as defaultJobsheets,
+  apdItems as defaultApd,
+  budaya5R as default5R,
+  safetyPyramid as defaultPyramid,
+  emergencyProcedures as defaultEmergency,
+  torqueReferenceTable as defaultTorqueTable,
+} from '../data/workshopData';
+import { DEFAULT_IMAGE_CONFIG } from '../utils/imageProcessor';
+import { supabase } from '../lib/supabase';
+
+const AppContext = createContext(null);
+
+const DEFAULT_APP_SETTINGS = {
+  appName: 'SMK AutoLearn',
+  appSubtitle: 'Portal & Control Center Otomotif',
+  schoolName: 'SMK Pusat Keunggulan Otomotif',
+  academicYear: '2026/2027',
+  kkm: 75,
+  preTestCount: 10,
+  preTestMinutes: 10,
+  postTestCount: 15,
+  postTestMinutes: 15,
+};
+
+const DEFAULT_PROFILE = {
+  name: 'Peserta Didik',
+  email: 'siswa@smk-otomotif.sch.id',
+  role: 'Peserta Didik SMK',
+  roleCode: 'SISWA',
+  kelas: 'XI TKRO 1',
+  nisNip: '20261001',
+  school: 'SMK Pusat Keunggulan Otomotif',
+};
+
+const ROLE_PRESETS = {
+  guru: {
+    name: 'Guru Produktif Otomotif',
+    email: 'guru@smk-otomotif.sch.id',
+    role: 'Guru Pengampu & Administrator',
+    roleCode: 'GURU / ADMIN',
+    kelas: 'Pengampu Fase E & F',
+    nisNip: '198604122014021002',
+    school: 'SMK Pusat Keunggulan Otomotif',
+  },
+  siswa: {
+    name: 'Peserta Didik',
+    email: 'siswa@smk-otomotif.sch.id',
+    role: 'Peserta Didik SMK',
+    roleCode: 'SISWA',
+    kelas: 'XI TKRO 1',
+    nisNip: '20261001',
+    school: 'SMK Pusat Keunggulan Otomotif',
+  },
+  toolman: {
+    name: 'Instruktur & Toolman',
+    email: 'toolman@smk-otomotif.sch.id',
+    role: 'Kepala Bengkel & K3LH',
+    roleCode: 'TOOLMAN / K3',
+    kelas: 'Unit Bengkel Otomotif',
+    nisNip: '199108202019031005',
+    school: 'SMK Pusat Keunggulan Otomotif',
+  },
+};
+
+const safeReadStorage = (key, fallback) => {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+export const AppProvider = ({ children }) => {
+  // Appearance
+  const [theme, setThemeState] = useState(() => localStorage.getItem('smk_theme') || 'blue');
+  const [darkMode, setDarkMode] = useState(() => {
+    const mode = localStorage.getItem('smk_mode');
+    if (mode) return mode === 'dark';
+    return safeReadStorage('smk_dark_mode', false);
+  });
+
+  // Shell states
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => localStorage.getItem('smk_sidebar_collapsed') === '1'
+  );
+  const [presentationMode, setPresentationMode] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  // Global App Settings & Global Image Settings
+  const [appSettings, setAppSettings] = useState(() => ({
+    ...DEFAULT_APP_SETTINGS,
+    ...safeReadStorage('smk_app_settings', {}),
+  }));
+
+  const [globalImageSettings, setGlobalImageSettings] = useState(() => ({
+    ...DEFAULT_IMAGE_CONFIG,
+    ...safeReadStorage('smk_global_image_settings', {}),
+  }));
+
+  // User Profile
+  const [userProfile, setUserProfile] = useState(() => ({
+    ...DEFAULT_PROFILE,
+    ...safeReadStorage('smk_user_profile', {}),
+  }));
+
+  // Dynamic CMS Collections (100% CRUD-able)
+  const [allCategories, setAllCategories] = useState(() =>
+    safeReadStorage('smk_categories_v2', defaultCategories)
+  );
+  const [customTools, setCustomTools] = useState(() =>
+    safeReadStorage('smk_custom_tools', [])
+  );
+  const [deletedToolIds, setDeletedToolIds] = useState(() =>
+    safeReadStorage('smk_deleted_tool_ids', [])
+  );
+  const [allJobsheets, setAllJobsheets] = useState(() =>
+    safeReadStorage('smk_jobsheets_master', defaultJobsheets)
+  );
+  const [k3Data, setK3Data] = useState(() => ({
+    apdItems: defaultApd,
+    budaya5R: default5R,
+    safetyPyramid: defaultPyramid,
+    emergencyProcedures: defaultEmergency,
+    torqueReferenceTable: defaultTorqueTable,
+    ...safeReadStorage('smk_k3_master', {}),
+  }));
+  const [generalQuestions, setGeneralQuestions] = useState(() =>
+    safeReadStorage('smk_general_questions', defaultGeneralQuestions)
+  );
+
+  // Student Learning Records
+  const [bookmarks, setBookmarks] = useState(() => safeReadStorage('smk_bookmarks', []));
+  const [progress, setProgress] = useState(() =>
+    safeReadStorage('smk_progress', {
+      viewedTools: [],
+      completedCategories: [],
+      quizScores: {},
+      preTestScore: null,
+      postTestScore: null,
+    })
+  );
+  const [toolNotes, setToolNotes] = useState(() => safeReadStorage('smk_tool_notes', {}));
+  const [jobsheetProgress, setJobsheetProgress] = useState(() =>
+    safeReadStorage('smk_jobsheets', {})
+  );
+
+  // Search
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Deduplicated Toasts (Never fires double in React StrictMode)
+  const [toasts, setToasts] = useState([]);
+  const lastToastRef = useRef({ msg: '', time: 0 });
+
+  const dismissToast = useCallback((id) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const showToast = useCallback((message, type = 'info') => {
+    const now = Date.now();
+    if (lastToastRef.current.msg === message && now - lastToastRef.current.time < 550) {
+      return;
+    }
+    lastToastRef.current = { msg: message, time: now };
+    const id = `${now}-${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => [...prev.slice(-3), { id, message, type }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3000);
+  }, []);
+
+  // Global Confirmation Dialog
+  const [confirmState, setConfirmState] = useState(null);
+
+  const askConfirm = useCallback(({
+    title = 'Konfirmasi Tindakan',
+    message = 'Apakah Anda yakin ingin melanjutkan?',
+    okLabel = 'Ya, Lanjutkan',
+    cancelLabel = 'Batal',
+    tone = 'primary',
+  }) => {
+    return new Promise((resolve) => {
+      setConfirmState({
+        title,
+        message,
+        okLabel,
+        cancelLabel,
+        tone,
+        onConfirm: () => {
+          setConfirmState(null);
+          resolve(true);
+        },
+        onCancel: () => {
+          setConfirmState(null);
+          resolve(false);
+        },
+      });
+    });
+  }, []);
+
+  // Supabase initial pull if configured
+  useEffect(() => {
+    if (!supabase) return;
+    let mounted = true;
+    (async () => {
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const user = sessionData?.session?.user;
+        if (user && mounted) {
+          setUserProfile((prev) => ({
+            ...prev,
+            email: user.email || prev.email,
+            name: user.user_metadata?.full_name || user.email?.split('@')[0] || prev.name,
+            roleCode: 'GURU / ADMIN',
+            role: 'Guru Terautentikasi Cloud',
+          }));
+
+          const { data: uRow } = await supabase
+            .from('user_data')
+            .select('*')
+            .eq('user_id', user.id)
+            .maybeSingle();
+
+          if (uRow && mounted) {
+            if (Array.isArray(uRow.bookmarks)) setBookmarks(uRow.bookmarks);
+            if (uRow.progress) setProgress((p) => ({ ...p, ...uRow.progress }));
+            if (uRow.tool_notes) setToolNotes(uRow.tool_notes);
+            if (uRow.jobsheet_progress) setJobsheetProgress(uRow.jobsheet_progress);
+          }
+        }
+      } catch {
+        // Offline fallback gracefully
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // Sync to localStorage
+  useEffect(() => {
+    localStorage.setItem('smk_theme', theme);
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
+
+  useEffect(() => {
+    const modeStr = darkMode ? 'dark' : 'light';
+    localStorage.setItem('smk_mode', modeStr);
+    localStorage.setItem('smk_dark_mode', JSON.stringify(darkMode));
+    document.documentElement.setAttribute('data-mode', modeStr);
+    document.documentElement.classList.toggle('dark', darkMode);
+  }, [darkMode]);
+
+  useEffect(() => {
+    localStorage.setItem('smk_sidebar_collapsed', sidebarCollapsed ? '1' : '0');
+  }, [sidebarCollapsed]);
+
+  useEffect(() => {
+    localStorage.setItem('smk_app_settings', JSON.stringify(appSettings));
+  }, [appSettings]);
+
+  useEffect(() => {
+    localStorage.setItem('smk_global_image_settings', JSON.stringify(globalImageSettings));
+  }, [globalImageSettings]);
+
+  useEffect(() => {
+    localStorage.setItem('smk_user_profile', JSON.stringify(userProfile));
+  }, [userProfile]);
+
+  useEffect(() => {
+    localStorage.setItem('smk_categories_v2', JSON.stringify(allCategories));
+  }, [allCategories]);
+
+  useEffect(() => {
+    localStorage.setItem('smk_custom_tools', JSON.stringify(customTools));
+  }, [customTools]);
+
+  useEffect(() => {
+    localStorage.setItem('smk_deleted_tool_ids', JSON.stringify(deletedToolIds));
+  }, [deletedToolIds]);
+
+  useEffect(() => {
+    localStorage.setItem('smk_jobsheets_master', JSON.stringify(allJobsheets));
+  }, [allJobsheets]);
+
+  useEffect(() => {
+    localStorage.setItem('smk_k3_master', JSON.stringify(k3Data));
+  }, [k3Data]);
+
+  useEffect(() => {
+    localStorage.setItem('smk_general_questions', JSON.stringify(generalQuestions));
+  }, [generalQuestions]);
+
+  useEffect(() => {
+    localStorage.setItem('smk_bookmarks', JSON.stringify(bookmarks));
+  }, [bookmarks]);
+
+  useEffect(() => {
+    localStorage.setItem('smk_progress', JSON.stringify(progress));
+  }, [progress]);
+
+  useEffect(() => {
+    localStorage.setItem('smk_tool_notes', JSON.stringify(toolNotes));
+  }, [toolNotes]);
+
+  useEffect(() => {
+    localStorage.setItem('smk_jobsheets', JSON.stringify(jobsheetProgress));
+  }, [jobsheetProgress]);
+
+  useEffect(() => {
+    document.body.classList.toggle('presentation-mode', presentationMode);
+  }, [presentationMode]);
+
+  // Push user_data to Supabase if authenticated
+  useEffect(() => {
+    if (!supabase) return;
+    const timer = setTimeout(async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const uid = data?.session?.user?.id;
+        if (!uid) return;
+        await supabase.from('user_data').upsert({
+          user_id: uid,
+          profile: userProfile,
+          bookmarks,
+          progress,
+          tool_notes: toolNotes,
+          jobsheet_progress: jobsheetProgress,
+          updated_at: new Date().toISOString(),
+        });
+      } catch {
+        // silent offline fallback
+      }
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [bookmarks, progress, toolNotes, jobsheetProgress, userProfile]);
+
+  // Combined Active Tools
+  const allTools = useMemo(() => {
+    const activeDefaults = defaultTools
+      .filter((t) => !deletedToolIds.includes(t.id))
+      .map((t) => {
+        const override = customTools.find((ct) => ct.id === t.id);
+        return override ? { ...t, ...override } : t;
+      });
+    const purelyCustom = customTools.filter(
+      (ct) => !defaultTools.some((t) => t.id === ct.id) && !deletedToolIds.includes(ct.id)
+    );
+    return [...activeDefaults, ...purelyCustom];
+  }, [customTools, deletedToolIds]);
+
+  const isTeacherRole = userProfile.roleCode !== 'SISWA';
+
+  // Actions (Pure updaters — toasts called outside setState!)
+  const setTheme = useCallback((newTheme) => setThemeState(newTheme), []);
+  const toggleDarkMode = useCallback(() => setDarkMode((prev) => !prev), []);
+  const toggleSidebarCollapsed = useCallback(() => setSidebarCollapsed((prev) => !prev), []);
+
+  const togglePresentationMode = useCallback(() => {
+    const next = !presentationMode;
+    setPresentationMode(next);
+    showToast(
+      next ? 'Mode Presentasi Proyektor aktif (Tekan Esc untuk keluar)' : 'Mode Presentasi dinonaktifkan',
+      'info'
+    );
+  }, [presentationMode, showToast]);
+
+  const updateAppSettings = useCallback((patch) => {
+    setAppSettings((prev) => ({ ...prev, ...patch }));
+    showToast('Pengaturan sistem berhasil disimpan', 'success');
+  }, [showToast]);
+
+  const updateGlobalImageSettings = useCallback((patch, silent = false) => {
+    setGlobalImageSettings((prev) => ({ ...prev, ...patch }));
+    if (!silent) showToast('Pengaturan tampilan gambar diperbarui', 'success');
+  }, [showToast]);
+
+  const updateUserProfile = useCallback((updates) => {
+    setUserProfile((prev) => ({ ...prev, ...updates }));
+    showToast('Identitas pengguna diperbarui', 'success');
+  }, [showToast]);
+
+  const switchDemoProfile = useCallback((key) => {
+    const preset = ROLE_PRESETS[key];
+    if (preset) {
+      setUserProfile((prev) => ({ ...preset, school: appSettings.schoolName || prev.school }));
+      showToast(`Beralih ke tampilan ${preset.roleCode}`, 'success');
+    }
+  }, [appSettings.schoolName, showToast]);
+
+  const toggleBookmark = useCallback((toolId) => {
+    const exists = bookmarks.includes(toolId);
+    setBookmarks((prev) => (prev.includes(toolId) ? prev.filter((id) => id !== toolId) : [...prev, toolId]));
+    showToast(exists ? 'Dihapus dari Bookmark' : 'Disimpan ke Bookmark', 'info');
+  }, [bookmarks, showToast]);
+
+  const isBookmarked = useCallback((toolId) => bookmarks.includes(toolId), [bookmarks]);
+
+  const markToolViewed = useCallback((toolId) => {
+    setProgress((prev) =>
+      prev.viewedTools.includes(toolId)
+        ? prev
+        : { ...prev, viewedTools: [...prev.viewedTools, toolId] }
+    );
+  }, []);
+
+  const saveToolNote = useCallback((toolId, text) => {
+    setToolNotes((prev) => ({ ...prev, [toolId]: text }));
+  }, []);
+
+  const toggleJobsheetStep = useCallback((jsId, stepIdx, totalSteps) => {
+    setJobsheetProgress((prev) => {
+      const cur = prev[jsId] || { checkedSteps: [], notes: '', completedAt: null };
+      const exists = cur.checkedSteps.includes(stepIdx);
+      const checkedSteps = exists
+        ? cur.checkedSteps.filter((i) => i !== stepIdx)
+        : [...cur.checkedSteps, stepIdx];
+      const isComplete = checkedSteps.length >= totalSteps;
+      return {
+        ...prev,
+        [jsId]: {
+          ...cur,
+          checkedSteps,
+          completedAt: isComplete ? cur.completedAt || new Date().toISOString() : null,
+        },
+      };
+    });
+  }, []);
+
+  const saveJobsheetNote = useCallback((jsId, notes) => {
+    setJobsheetProgress((prev) => {
+      const cur = prev[jsId] || { checkedSteps: [], notes: '', completedAt: null };
+      return { ...prev, [jsId]: { ...cur, notes } };
+    });
+  }, []);
+
+  const saveQuizScore = useCallback((toolId, score, total) => {
+    const percentage = Math.round((score / Math.max(1, total)) * 100);
+    setProgress((prev) => ({
+      ...prev,
+      quizScores: {
+        ...prev.quizScores,
+        [toolId]: { score, total, percentage, date: new Date().toISOString() },
+      },
+    }));
+    showToast(`Skor evaluasi materi tersimpan: ${percentage}%`, 'success');
+  }, [showToast]);
+
+  const savePreTestScore = useCallback((score, total, answersPayload = {}) => {
+    const percentage = Math.round((score / Math.max(1, total)) * 100);
+    setProgress((prev) => ({
+      ...prev,
+      preTestScore: { score, total, percentage, date: new Date().toISOString() },
+    }));
+    if (supabase) {
+      supabase.auth.getSession().then(({ data }) => {
+        const uid = data?.session?.user?.id;
+        if (uid) {
+          supabase.from('exam_attempts').insert({
+            user_id: uid,
+            student_name: userProfile.name,
+            student_class: userProfile.kelas,
+            exam_mode: 'pre',
+            score,
+            total_questions: total,
+            percentage,
+            grade: percentage >= 90 ? 'A' : percentage >= 80 ? 'B' : percentage >= 70 ? 'C' : percentage >= 60 ? 'D' : 'E',
+            answers: answersPayload,
+          }).then(() => { });
+        }
+      });
+    }
+    showToast(`Hasil Pre-Test tersimpan (${percentage}%)`, 'success');
+  }, [showToast, userProfile.kelas, userProfile.name]);
+
+  const savePostTestScore = useCallback((score, total, answersPayload = {}) => {
+    const percentage = Math.round((score / Math.max(1, total)) * 100);
+    setProgress((prev) => ({
+      ...prev,
+      postTestScore: { score, total, percentage, date: new Date().toISOString() },
+    }));
+    if (supabase) {
+      supabase.auth.getSession().then(({ data }) => {
+        const uid = data?.session?.user?.id;
+        if (uid) {
+          supabase.from('exam_attempts').insert({
+            user_id: uid,
+            student_name: userProfile.name,
+            student_class: userProfile.kelas,
+            exam_mode: 'post',
+            score,
+            total_questions: total,
+            percentage,
+            grade: percentage >= 90 ? 'A' : percentage >= 80 ? 'B' : percentage >= 70 ? 'C' : percentage >= 60 ? 'D' : 'E',
+            answers: answersPayload,
+          }).then(() => { });
+        }
+      });
+    }
+    showToast(`Hasil Post-Test tersimpan (${percentage}%)`, 'success');
+  }, [showToast, userProfile.kelas, userProfile.name]);
+
+  // ==================== FULL CMS CRUD OPERATIONS ====================
+  // 1. Tools CRUD
+  const addCustomTool = useCallback((tool, silent = false) => {
+    setDeletedToolIds((prev) => prev.filter((id) => id !== tool.id));
+    setCustomTools((prev) => [...prev.filter((t) => t.id !== tool.id), tool]);
+    if (!silent) showToast(`Materi "${tool.name}" berhasil disimpan`, 'success');
+  }, [showToast]);
+
+  const updateToolImageConfig = useCallback((toolId, configPatch, newImageSrc) => {
+    const target = allTools.find((t) => t.id === toolId);
+    if (!target) return;
+    const updatedTool = {
+      ...target,
+      ...(newImageSrc !== undefined ? { image: newImageSrc } : {}),
+      imageConfig: {
+        ...DEFAULT_IMAGE_CONFIG,
+        ...(target.imageConfig || {}),
+        ...configPatch,
+      },
+    };
+    setCustomTools((prev) => [...prev.filter((t) => t.id !== toolId), updatedTool]);
+    showToast(`Pengaturan gambar "${target.name}" disimpan`, 'success');
+  }, [allTools, showToast]);
+
+  const deleteTool = useCallback((toolId) => {
+    const isBuiltIn = defaultTools.some((t) => t.id === toolId);
+    setCustomTools((prev) => prev.filter((t) => t.id !== toolId));
+    if (isBuiltIn) {
+      setDeletedToolIds((prev) => (prev.includes(toolId) ? prev : [...prev, toolId]));
+    }
+    showToast('Item peralatan berhasil dihapus', 'info');
+  }, [showToast]);
+
+  const restoreDefaultTool = useCallback((toolId) => {
+    setCustomTools((prev) => prev.filter((t) => t.id !== toolId));
+    setDeletedToolIds((prev) => prev.filter((id) => id !== toolId));
+    showToast('Materi dikembalikan ke standar awal', 'info');
+  }, [showToast]);
+
+  // 2. Categories CRUD
+  const saveCategory = useCallback((cat) => {
+    setAllCategories((prev) => {
+      const idx = prev.findIndex((c) => c.id === cat.id);
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = { ...copy[idx], ...cat };
+        return copy;
+      }
+      return [...prev, cat];
+    });
+    showToast(`Kategori "${cat.name}" berhasil disimpan`, 'success');
+  }, [showToast]);
+
+  const deleteCategory = useCallback((catId) => {
+    setAllCategories((prev) => prev.filter((c) => c.id !== catId));
+    showToast('Kategori berhasil dihapus', 'info');
+  }, [showToast]);
+
+  // 3. Jobsheets CRUD
+  const saveJobsheet = useCallback((js) => {
+    setAllJobsheets((prev) => {
+      const idx = prev.findIndex((item) => item.id === js.id);
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = { ...copy[idx], ...js };
+        return copy;
+      }
+      return [...prev, js];
+    });
+    showToast(`Jobsheet "${js.code}" berhasil disimpan`, 'success');
+  }, [showToast]);
+
+  const deleteJobsheet = useCallback((jsId) => {
+    setAllJobsheets((prev) => prev.filter((j) => j.id !== jsId));
+    showToast('Jobsheet berhasil dihapus', 'info');
+  }, [showToast]);
+
+  // 4. K3LH & Torque Table CRUD
+  const updateK3Section = useCallback((sectionKey, items) => {
+    setK3Data((prev) => ({ ...prev, [sectionKey]: items }));
+    showToast('Data K3LH & Referensi Bengkel diperbarui', 'success');
+  }, [showToast]);
+
+  // 5. General CBT Questions CRUD
+  const saveGeneralQuestion = useCallback((qObj) => {
+    setGeneralQuestions((prev) => {
+      const idx = prev.findIndex((q) => q.id === qObj.id);
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = { ...copy[idx], ...qObj };
+        return copy;
+      }
+      return [...prev, qObj];
+    });
+    showToast('Butir soal ujian berhasil disimpan', 'success');
+  }, [showToast]);
+
+  const deleteGeneralQuestion = useCallback((qId) => {
+    setGeneralQuestions((prev) => prev.filter((q) => q.id !== qId));
+    showToast('Butir soal ujian dihapus', 'info');
+  }, [showToast]);
+
+  // 6. Full System Backup Export / Import / Factory Reset
+  const importFullBackup = useCallback((payload) => {
+    if (!payload || typeof payload !== 'object') return;
+    if (Array.isArray(payload)) {
+      setCustomTools(payload);
+      showToast(`${payload.length} materi kustom berhasil diimpor`, 'success');
+      return;
+    }
+    if (Array.isArray(payload.categories)) setAllCategories(payload.categories);
+    if (Array.isArray(payload.customTools)) setCustomTools(payload.customTools);
+    if (Array.isArray(payload.deletedToolIds)) setDeletedToolIds(payload.deletedToolIds);
+    if (Array.isArray(payload.jobsheets)) setAllJobsheets(payload.jobsheets);
+    if (payload.k3Data) setK3Data((p) => ({ ...p, ...payload.k3Data }));
+    if (Array.isArray(payload.generalQuestions)) setGeneralQuestions(payload.generalQuestions);
+    if (payload.appSettings) setAppSettings((p) => ({ ...p, ...payload.appSettings }));
+    if (payload.globalImageSettings) setGlobalImageSettings((p) => ({ ...p, ...payload.globalImageSettings }));
+    showToast('Seluruh data sistem berhasil dipulihkan dari backup', 'success');
+  }, [showToast]);
+
+  const resetAllCmsToDefault = useCallback(() => {
+    setAllCategories(defaultCategories);
+    setCustomTools([]);
+    setDeletedToolIds([]);
+    setAllJobsheets(defaultJobsheets);
+    setK3Data({
+      apdItems: defaultApd,
+      budaya5R: default5R,
+      safetyPyramid: defaultPyramid,
+      emergencyProcedures: defaultEmergency,
+      torqueReferenceTable: defaultTorqueTable,
+    });
+    setGeneralQuestions(defaultGeneralQuestions);
+    setAppSettings(DEFAULT_APP_SETTINGS);
+    setGlobalImageSettings(DEFAULT_IMAGE_CONFIG);
+    showToast('Seluruh konten dikembalikan ke standar kurikulum awal', 'info');
+  }, [showToast]);
+
+  // Search across active tools, categories, & jobsheets
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+    const toolMatches = allTools
+      .filter(
+        (tool) =>
+          tool.name.toLowerCase().includes(q) ||
+          tool.shortDescription.toLowerCase().includes(q) ||
+          tool.function?.toLowerCase().includes(q) ||
+          tool.category.toLowerCase().includes(q)
+      )
+      .slice(0, 8)
+      .map((t) => ({
+        type: 'tool',
+        id: t.id,
+        title: t.name,
+        subtitle: t.shortDescription,
+        to: `/alat/${t.id}`,
+        tool: t,
+        badge: getCategoryByIdHelper(t.category, allCategories)?.name || 'Materi Alat',
+      }));
+
+    const jsMatches = allJobsheets
+      .filter(
+        (js) =>
+          js.title.toLowerCase().includes(q) ||
+          js.code.toLowerCase().includes(q) ||
+          js.competency.toLowerCase().includes(q)
+      )
+      .map((js) => ({
+        type: 'jobsheet',
+        id: js.id,
+        title: `${js.code} — ${js.title}`,
+        subtitle: js.competency,
+        to: `/jobsheet?id=${js.id}`,
+        badge: 'LKPD Praktikum',
+      }));
+
+    return [...toolMatches, ...jsMatches];
+  }, [searchQuery, allTools, allCategories, allJobsheets]);
+
+  const handleSearch = useCallback((query) => setSearchQuery(query), []);
+
+  const resetProgress = useCallback(() => {
+    setProgress({
+      viewedTools: [],
+      completedCategories: [],
+      quizScores: {},
+      preTestScore: null,
+      postTestScore: null,
+    });
+    setBookmarks([]);
+    setJobsheetProgress({});
+    setToolNotes({});
+    showToast('Seluruh progres belajar dan bookmark telah direset', 'info');
+  }, [showToast]);
+
+  const getToolById = useCallback((id) => allTools.find((t) => t.id === id), [allTools]);
+  const getToolsByCategory = useCallback(
+    (catSlugOrId) => {
+      const cat = allCategories.find((c) => c.slug === catSlugOrId || c.id === catSlugOrId);
+      const targetId = cat ? cat.id : catSlugOrId;
+      return allTools.filter((t) => t.category === targetId || t.category === catSlugOrId);
+    },
+    [allTools, allCategories]
+  );
+
+  const getCategoryById = useCallback(
+    (idOrSlug) => allCategories.find((c) => c.id === idOrSlug || c.slug === idOrSlug),
+    [allCategories]
+  );
+
+  // Combined Quiz Pool from ALL active tools + general questions
+  const quizPool = useMemo(() => {
+    const fromTools = allTools.flatMap((t) =>
+      (t.quizQuestions || []).map((q) => ({ ...q, toolName: t.name, toolId: t.id }))
+    );
+    return [...fromTools, ...generalQuestions];
+  }, [allTools, generalQuestions]);
+
+  const viewedCount = useMemo(
+    () => progress.viewedTools.filter((id) => allTools.some((t) => t.id === id)).length,
+    [progress.viewedTools, allTools]
+  );
+
+  const viewedPercentage = allTools.length > 0 ? Math.round((viewedCount / allTools.length) * 100) : 0;
+
+  const completedJobsheetsCount = useMemo(() => {
+    return allJobsheets.filter((js) => {
+      const st = jobsheetProgress[js.id];
+      return st && st.checkedSteps?.length >= js.steps.length;
+    }).length;
+  }, [allJobsheets, jobsheetProgress]);
+
+  const value = {
+    theme, setTheme,
+    darkMode, toggleDarkMode,
+    sidebarCollapsed, toggleSidebarCollapsed,
+    presentationMode, togglePresentationMode,
+    searchOpen, setSearchOpen,
+    appSettings, updateAppSettings,
+    globalImageSettings, updateGlobalImageSettings,
+    userProfile, updateUserProfile, switchDemoProfile, isTeacherRole,
+    bookmarks, toggleBookmark, isBookmarked,
+    progress, markToolViewed, saveQuizScore, savePreTestScore, savePostTestScore, resetProgress,
+    toolNotes, saveToolNote,
+    jobsheetProgress, toggleJobsheetStep, saveJobsheetNote, completedJobsheetsCount,
+    allCategories, saveCategory, deleteCategory,
+    allTools, customTools, deletedToolIds,
+    addCustomTool, updateToolImageConfig, deleteTool, restoreDefaultTool,
+    allJobsheets, saveJobsheet, deleteJobsheet,
+    k3Data, updateK3Section,
+    generalQuestions, saveGeneralQuestion, deleteGeneralQuestion, quizPool,
+    importFullBackup, resetAllCmsToDefault,
+    searchQuery, searchResults, handleSearch,
+    getToolById, getToolsByCategory, getCategoryById,
+    viewedCount, viewedPercentage,
+    toasts, showToast, dismissToast,
+    confirmState, askConfirm,
+  };
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+};
+
+function getCategoryByIdHelper(idOrSlug, list) {
+  return (list || []).find((c) => c.id === idOrSlug || c.slug === idOrSlug);
+}
+
+export const useApp = () => {
+  const context = useContext(AppContext);
+  if (!context) throw new Error('useApp must be used within AppProvider');
+  return context;
+};
+
+export default AppContext;

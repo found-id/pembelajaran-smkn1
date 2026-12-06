@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 380" width="600" height="380">
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#e2e8f0" stroke-width="0.8"/>
+    </pattern>
+  </defs>
+  <rect width="600" height="380" fill="#f8fafc"/>
+  <rect width="600" height="380" fill="url(#grid)" opacity="0.7"/>
+  <rect x="20" y="20" width="560" height="340" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <rect x="36" y="34" width="116" height="24" rx="12" fill="#2563eb" opacity="0.12"/>
+  <text x="94" y="50" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="700" fill="#2563eb">HAND TOOL</text>
+  <g transform="translate(0, 10)">
+    <g transform="translate(300,175) rotate(-18)">
+      <rect x="-135" y="-12" width="270" height="24" rx="6" fill="#cbd5e1" stroke="#475569" stroke-width="2.5"/>
+      <path d="M-135,-24 C-168,-24 -180,-10 -180,0 C-180,10 -168,24 -135,24 L-125,12 L-152,12 L-152,-12 L-125,-12 Z" fill="#94a3b8" stroke="#334155" stroke-width="2.5"/>
+      <path d="M135,-26 C172,-26 184,-10 184,0 C184,10 172,26 135,26 L125,13 L156,13 L156,-13 L125,-13 Z" fill="#94a3b8" stroke="#334155" stroke-width="2.5"/>
+      <text x="0" y="4" text-anchor="middle" font-family="monospace" font-size="11" font-weight="700" fill="#334155">14 mm  •  CHROME VANADIUM  •  17 mm</text>
+    </g>
+  </g>
+  <text x="300" y="336" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" fill="#0f172a">Kunci Pas (Open-End Wrench)</text>
+</svg>
