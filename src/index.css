@@ -1034,6 +1034,29 @@ html, body {
   color: var(--text-muted);
 }
 
+/* Pure Ghost Icon Button (no outline/border) */
+.icon-ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 0.16s ease, color 0.16s ease;
+  flex-shrink: 0;
+}
+
+.icon-ghost-btn:hover {
+  background: var(--bg-subtle);
+  color: var(--text-main);
+}
+
 /* ================= COMMAND SEARCH, PROFILE MENU, DRAWER & MODALS ================= */
 .cmd-trigger {
   display: inline-flex;
@@ -1392,7 +1415,8 @@ html, body {
   .cmd-trigger span, .cmd-kbd { display: none; }
   .cmd-trigger { width: 36px; padding: 0; justify-content: center; }
   .user-meta { display: none; }
-  .user-pill { padding: 3px; width: 36px; height: 36px; justify-content: center; }
+  .user-pill { padding: 0; width: 32px; height: 32px; justify-content: center; border: none; background: transparent; box-shadow: none; }
+  .user-pill .user-avatar { width: 30px; height: 30px; }
   .input, .select, .textarea { font-size: 16px; }
 }
 

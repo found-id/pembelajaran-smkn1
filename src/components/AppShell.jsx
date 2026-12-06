@@ -519,27 +519,27 @@ const AppShell = ({ children }) => {
               </div>
 
               {/* Right Actions */}
-              <div className="flex items-center gap-2 relative" ref={profileWrapRef}>
+              <div className="flex items-center gap-1.5 relative" ref={profileWrapRef}>
                 <button
                   type="button"
-                  className="cmd-trigger !h-8"
+                  className="icon-ghost-btn"
                   onClick={() => setSearchOpen(true)}
                   title="Pencarian Cepat (Ctrl+K)"
+                  aria-label="Cari alat"
                 >
-                  <Search size={13} style={{ color: 'var(--accent)' }} />
-                  <span>Cari alat...</span>
-                  <kbd className="cmd-kbd">Ctrl K</kbd>
+                  <Search size={17} />
                 </button>
 
                 <Link
                   to="/bookmark"
-                  className="btn btn-icon !h-8 !w-8 relative"
+                  className="icon-ghost-btn relative"
                   title="Koleksi Bookmark"
+                  aria-label="Koleksi Bookmark"
                 >
-                  <Bookmark size={14} />
+                  <Bookmark size={17} />
                   {bookmarks.length > 0 && (
                     <span
-                      className="absolute -top-1 -right-1 w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center text-white tabular"
+                      className="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full text-[9px] font-bold flex items-center justify-center text-white tabular"
                       style={{ background: 'var(--accent)' }}
                     >
                       {bookmarks.length}
@@ -549,19 +549,20 @@ const AppShell = ({ children }) => {
 
                 <button
                   type="button"
-                  className="btn btn-icon !h-8 !w-8 hidden sm:inline-flex"
+                  className="icon-ghost-btn hidden sm:inline-flex"
                   onClick={toggleDarkMode}
                   title={darkMode ? 'Mode Terang' : 'Mode Gelap'}
+                  aria-label="Toggle mode gelap"
                 >
-                  {darkMode ? <Sun size={14} /> : <Moon size={14} />}
+                  {darkMode ? <Sun size={17} /> : <Moon size={17} />}
                 </button>
 
                 <button
                   type="button"
-                  className="user-pill !py-0.5 !pr-2.5 !pl-1"
+                  className="user-pill"
                   onClick={() => setProfileMenuOpen((prev) => !prev)}
                 >
-                  <div className="user-avatar !w-7 !h-7 !text-[11px]">
+                  <div className="user-avatar">
                     {(userProfile.name || 'S').charAt(0).toUpperCase()}
                   </div>
                   <div className="user-meta">
