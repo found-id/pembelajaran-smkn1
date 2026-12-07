@@ -732,7 +732,7 @@ export const AppProvider = ({ children }) => {
           grade,
           answers: answersPayload,
         },
-      }).catch(() => {});
+      }).catch(() => { });
     } else if (supabase) {
       supabase.auth.getSession().then(({ data }) => {
         const uid = data?.session?.user?.id;
@@ -747,7 +747,7 @@ export const AppProvider = ({ children }) => {
             percentage,
             grade,
             answers: answersPayload,
-          }).then(() => {});
+          }).then(() => { });
         }
       });
     }
@@ -775,7 +775,7 @@ export const AppProvider = ({ children }) => {
           grade,
           answers: answersPayload,
         },
-      }).catch(() => {});
+      }).catch(() => { });
     } else if (supabase) {
       supabase.auth.getSession().then(({ data }) => {
         const uid = data?.session?.user?.id;
@@ -790,7 +790,7 @@ export const AppProvider = ({ children }) => {
             percentage,
             grade,
             answers: answersPayload,
-          }).then(() => {});
+          }).then(() => { });
         }
       });
     }
@@ -831,9 +831,9 @@ export const AppProvider = ({ children }) => {
       setDeletedToolIds((prev) => (prev.includes(toolId) ? prev : [...prev, toolId]));
       if (target) pushToolToSql(target, true);
     } else if (mysqlConnected) {
-      sqlApiRequest('delete_tool', { method: 'POST', body: { id: toolId, soft: false } }).catch(() => {});
+      sqlApiRequest('delete_tool', { method: 'POST', body: { id: toolId, soft: false } }).catch(() => { });
     } else if (supabase) {
-      supabase.from('tools').delete().eq('id', toolId).then(() => {});
+      supabase.from('tools').delete().eq('id', toolId).then(() => { });
     }
     showToast('Item peralatan berhasil dihapus', 'info');
   }, [allTools, mysqlConnected, pushToolToSql, showToast]);
@@ -865,9 +865,9 @@ export const AppProvider = ({ children }) => {
   const deleteCategory = useCallback((catId) => {
     setAllCategories((prev) => prev.filter((c) => c.id !== catId));
     if (mysqlConnected) {
-      sqlApiRequest('delete_category', { method: 'POST', body: { id: catId } }).catch(() => {});
+      sqlApiRequest('delete_category', { method: 'POST', body: { id: catId } }).catch(() => { });
     } else if (supabase) {
-      supabase.from('categories').delete().eq('id', catId).then(() => {});
+      supabase.from('categories').delete().eq('id', catId).then(() => { });
     }
     showToast('Kategori berhasil dihapus', 'info');
   }, [mysqlConnected, showToast]);

@@ -1,16 +1,35 @@
-# React + Vite
+# OTOTOOLS — Automotive Tools Learning
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Media pembelajaran digital interaktif, standar keselamatan bengkel (K3LH & 5R), Lembar Kerja Peserta Didik (LKPD / Jobsheet), serta evaluasi ujian berbasis komputer (CBT Pre-Test & Post-Test dengan analitik N-Gain) untuk **Program Keahlian Teknik Otomotif SMK**.
 
-Currently, two official plugins are available:
+- **URL Produksi Live:** [https://ototools.foundshodiq.my.id](https://ototools.foundshodiq.my.id)
+- **Repository:** [https://github.com/found-id/pembelajaran-smkn1](https://github.com/found-id/pembelajaran-smkn1)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+---
 
-## React Compiler
+## Fitur Utama
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+1. **Katalog 31 Peralatan Bengkel & 5 Kategori Kurikulum:** Dilengkapi foto asli, fungsi, prinsip kerja, langkah SOP penggunaan, K3LH, kesalahan umum, perawatan 5R, video demonstrasi YouTube, catatan pribadi, lightbox zoom, dan mini kuis per alat.
+2. **Dual-Role UI (Siswa vs Guru/Toolman):**
+   - **Siswa:** Navigasi portal 5 tab ringkas (`Katalog`, `K3LH`, `Jobsheet`, `Ujian CBT`, `Rapor`) yang bersih dan responsif di iOS, Android, maupun desktop.
+   - **Guru / Admin:** Studio Manajemen Konten **Full CRUD** dengan mode *Fullscreen Split-Screen Live Preview* dan fitur **Auto-Crop Gambar** otomatis.
+3. **Sinkronisasi Database SQL Multi-Layer:** Terhubung langsung ke **MySQL Server (`api.php` PDO PHP 8.3)** dengan proteksi `X-Admin-Token` (*fail-closed*), mendukung **PostgreSQL Supabase** opsional, serta fallback offline `localStorage`.
 
-## Expanding the Oxlint configuration
+---
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## Menjalankan Secara Lokal
+
+```bash
+npm install
+npm run dev      # Menjalankan server development Vite
+npm run lint     # Memeriksa kualitas kode (oxlint src)
+npm run build    # Membangun paket produksi ke folder dist/
+```
+
+---
+
+## Dokumentasi Lengkap
+
+- **[DEPLOY_AND_ARCHITECTURE_GUIDE.md](./DEPLOY_AND_ARCHITECTURE_GUIDE.md)** — Panduan komprehensif seluruh aturan keamanan, arsitektur sistem, pemetaan direktori lokal & server, kontrak REST API MySQL, 4 metode deployment lengkap, rotasi token, backup SQL, dan troubleshooting.
+- **[PROJECT_MEMORY.md](./PROJECT_MEMORY.md)** — Ringkasan status proyek & catatan teknis cepat.
+- **[supabase_schema.sql](./supabase_schema.sql)** — Skema alternatif untuk deployment serverless berbasis PostgreSQL Supabase.
