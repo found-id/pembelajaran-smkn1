@@ -6,6 +6,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { calculateGrade } from '../data/quizData';
 import Breadcrumb from '../components/Breadcrumb';
+import CollapsibleSection from '../components/CollapsibleSection';
 import { calculateNGain, formatDate, getCategoryLabel } from '../utils/helpers';
 
 const ProgressPage = () => {
@@ -135,42 +136,44 @@ const ProgressPage = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="panel lg:col-span-7">
-          <div className="panel-header">
-            <h3>Capaian Materi per Kategori Kurikulum</h3>
-            <span className="tabular text-xs font-bold" style={{ color: 'var(--accent-hover)' }}>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <CollapsibleSection
+          title="Capaian Materi per Kategori Kurikulum"
+          badge={
+            <span className="badge badge-accent tabular">
               Total {viewedPercentage}%
             </span>
-          </div>
-          <div className="panel-body space-y-4">
-            {allCategories.map((cat) => {
-              const catTools = allTools.filter((t) => t.category === cat.id || t.category === cat.slug);
-              const viewed = catTools.filter((t) => progress.viewedTools.includes(t.id)).length;
-              const pct = catTools.length > 0 ? Math.round((viewed / catTools.length) * 100) : 0;
+          }
+          defaultOpen={true}
+          className="lg:col-span-7"
+          bodyClassName="panel-body space-y-4"
+        >
+          {allCategories.map((cat) => {
+            const catTools = allTools.filter((t) => t.category === cat.id || t.category === cat.slug);
+            const viewed = catTools.filter((t) => progress.viewedTools.includes(t.id)).length;
+            const pct = catTools.length > 0 ? Math.round((viewed / catTools.length) * 100) : 0;
 
-              return (
-                <div key={cat.id}>
-                  <div className="flex items-center justify-between text-[13px] mb-1.5">
-                    <div className="flex items-center gap-2">
-                      <span className={`badge ${cat.badgeTone || 'badge-info'}`}>{cat.code}</span>
-                      <strong style={{ color: 'var(--text-main)' }}>{cat.name}</strong>
-                    </div>
-                    <span className="tabular font-bold text-[12px]" style={{ color: 'var(--text-secondary)' }}>
-                      {viewed}/{catTools.length} Alat ({pct}%)
-                    </span>
+            return (
+              <div key={cat.id}>
+                <div className="flex items-center justify-between text-[13px] mb-1.5">
+                  <div className="flex items-center gap-2">
+                    <span className={`badge ${cat.badgeTone || 'badge-info'}`}>{cat.code}</span>
+                    <strong style={{ color: 'var(--text-main)' }}>{cat.name}</strong>
                   </div>
-                  <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--bg-subtle)' }}>
-                    <div
-                      className="h-full rounded-full transition-all duration-500"
-                      style={{ width: `${pct}%`, background: cat.color || 'var(--accent)' }}
-                    />
-                  </div>
+                  <span className="tabular font-bold text-[12px]" style={{ color: 'var(--text-secondary)' }}>
+                    {viewed}/{catTools.length} Alat ({pct}%)
+                  </span>
                 </div>
-              );
-            })}
-          </div>
-        </div>
+                <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--bg-subtle)' }}>
+                  <div
+                    className="h-full rounded-full transition-all duration-500"
+                    style={{ width: `${pct}%`, background: cat.color || 'var(--accent)' }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </CollapsibleSection>
 
         <div className="lg:col-span-5 space-y-4">
           <div className="panel">
@@ -264,10 +267,11 @@ const ProgressPage = () => {
         </div>
       </div>
 
-      <div className="panel">
-        <div className="panel-header">
-          <h3>Daftar Nilai Mini Kuis per Peralatan ({quizScoreEntries.length})</h3>
-        </div>
+      <CollapsibleSection
+        title={`Daftar Nilai Mini Kuis per Peralatan (${quizScoreEntries.length})`}
+        defaultOpen={quizScoreEntries.length > 0}
+        bodyClassName=""
+      >
         {quizScoreEntries.length === 0 ? (
           <div className="panel-body py-10 text-center text-[13px]" style={{ color: 'var(--text-muted)' }}>
             Belum ada mini kuis peralatan yang dikerjakan. Buka salah satu materi alat dan kerjakan kuis di bagian bawah halaman.
@@ -315,7 +319,7 @@ const ProgressPage = () => {
             </table>
           </div>
         )}
-      </div>
+      </CollapsibleSection>
     </div>
   );
 };

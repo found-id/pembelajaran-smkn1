@@ -8,6 +8,7 @@ import {
 import { useApp } from '../context/AppContext';
 import ToolCard from '../components/ToolCard';
 import ToolImage from '../components/ToolImage';
+import CollapsibleSection from '../components/CollapsibleSection';
 import { calculateNGain, getCategoryLabel, getCategoryBadgeClass } from '../utils/helpers';
 
 const LandingPage = () => {
@@ -25,7 +26,7 @@ const LandingPage = () => {
     viewedCount,
     viewedPercentage,
     completedJobsheetsCount,
-    togglePresentationMode,
+    openPresentation,
   } = useApp();
 
   // ==================== STUDENT NEWS-PORTAL VIEW ====================
@@ -199,16 +200,23 @@ const LandingPage = () => {
   const postScore = progress.postTestScore?.percentage ?? null;
   const nGain = calculateNGain(preScore, postScore);
   const featuredTools = allTools.slice(0, 4);
+  const isToolman = userProfile.roleCode === 'TOOLMAN / K3';
 
   return (
     <div className="space-y-5">
       <div className="dash-toolbar anim-fade-up">
         <div className="dash-toolbar-title">
           <div className="flex items-center gap-2 mb-1">
-            <span className="badge badge-accent">Kurikulum Merdeka SMK</span>
+            <span className="badge badge-accent">
+              {isToolman ? 'Operasional Bengkel & K3LH' : 'Kurikulum Merdeka SMK'}
+            </span>
             <span className="badge badge-success">TA {appSettings.academicYear}</span>
           </div>
-          <h1>Pusat Kendali Pembelajaran &amp; Praktikum Otomotif</h1>
+          <h1>
+            {isToolman
+              ? 'Pusat Kendali K3LH, Inventaris & Kesiapan Bengkel'
+              : 'Pusat Kendali Pembelajaran & Praktikum Otomotif'}
+          </h1>
           <p>
             Selamat bertugas, <strong>{userProfile.name}</strong> ({userProfile.role}) • {appSettings.schoolName}
           </p>
@@ -217,16 +225,16 @@ const LandingPage = () => {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={togglePresentationMode}
+            onClick={() => openPresentation({ type: isToolman ? 'k3' : 'overview' })}
             className="btn"
-            title="Sembunyikan navigasi untuk layar proyektor kelas"
+            title="Buka Slide Presentasi Infografis PPT"
           >
-            <Monitor size={15} />
-            <span>Mode Proyektor</span>
+            <Monitor size={15} style={{ color: 'var(--accent)' }} />
+            <span>{isToolman ? 'Presentasi K3LH (PPT)' : 'Presentasi PPT'}</span>
           </button>
-          <Link to="/admin" className="btn btn-primary">
+          <Link to={isToolman ? '/admin?section=k3' : '/admin'} className="btn btn-primary">
             <Settings2 size={15} />
-            <span>Studio Guru (CRUD Semua)</span>
+            <span>{isToolman ? 'Kelola Inventaris & K3LH' : 'Studio Guru (CRUD Semua)'}</span>
           </Link>
         </div>
       </div>
@@ -432,26 +440,24 @@ const LandingPage = () => {
         </div>
       </div>
 
-      {/* Featured Preview */}
+      {/* Featured Preview (Collapsible for Minimalist Dashboard) */}
       {featuredTools.length > 0 && (
-        <div className="panel">
-          <div className="panel-header">
-            <div className="flex items-center gap-2">
-              <Sparkles size={16} style={{ color: 'var(--accent)' }} />
-              <h3>Pratinjau Kartu Materi Peralatan</h3>
-            </div>
+        <CollapsibleSection
+          title="Pratinjau Kartu Materi Peralatan"
+          icon={Sparkles}
+          defaultOpen={false}
+          actions={
             <Link to="/katalog" className="btn btn-sm">
-              Buka Seluruh Katalog ({allTools.length})
+              Semua ({allTools.length})
             </Link>
+          }
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            {featuredTools.map((tool) => (
+              <ToolCard key={tool.id} tool={tool} />
+            ))}
           </div>
-          <div className="panel-body">
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-              {featuredTools.map((tool) => (
-                <ToolCard key={tool.id} tool={tool} />
-              ))}
-            </div>
-          </div>
-        </div>
+        </CollapsibleSection>
       )}
     </div>
   );

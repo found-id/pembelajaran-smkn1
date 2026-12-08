@@ -2,9 +2,10 @@ import { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Printer, CheckCircle2, Square, CheckSquare,
-  Clock, HardHat, Wrench, ArrowUpRight, Settings2
+  Clock, HardHat, Wrench, ArrowUpRight, Settings2, Monitor
 } from 'lucide-react';
 import Breadcrumb from '../components/Breadcrumb';
+import CollapsibleSection from '../components/CollapsibleSection';
 import { useApp } from '../context/AppContext';
 import { getCategoryLabel } from '../utils/helpers';
 
@@ -20,6 +21,7 @@ const JobsheetPage = () => {
     jobsheetProgress,
     toggleJobsheetStep,
     saveJobsheetNote,
+    openPresentation,
   } = useApp();
 
   const initialId = searchParams.get('id') || allJobsheets[0]?.id || '';
@@ -74,7 +76,16 @@ const JobsheetPage = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => openPresentation({ type: 'jobsheet', id: activeJs.id })}
+            className="btn"
+            title="Presentasikan Briefing LKPD ini"
+          >
+            <Monitor size={15} style={{ color: 'var(--accent)' }} />
+            <span className="hidden sm:inline">Presentasi LKPD</span>
+          </button>
           {isTeacherRole && (
             <Link to="/admin?section=jobsheets" className="btn">
               <Settings2 size={15} /> Kelola LKPD
@@ -88,51 +99,57 @@ const JobsheetPage = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="no-print lg:col-span-4 space-y-2.5">
-          {allJobsheets.map((js) => {
-            const st = jobsheetProgress[js.id];
-            const doneSteps = st?.checkedSteps?.length || 0;
-            const len = js.steps?.length || 0;
-            const complete = len > 0 && doneSteps >= len;
-            const isSelected = js.id === activeJs.id;
+        <div className="no-print lg:col-span-4">
+          <CollapsibleSection
+            title={`Daftar Modul LKPD (${allJobsheets.length})`}
+            subtitle={activeJs.code}
+            defaultOpen={true}
+            bodyClassName="panel-body space-y-2.5"
+          >
+            {allJobsheets.map((js) => {
+              const st = jobsheetProgress[js.id];
+              const doneSteps = st?.checkedSteps?.length || 0;
+              const len = js.steps?.length || 0;
+              const complete = len > 0 && doneSteps >= len;
+              const isSelected = js.id === activeJs.id;
 
-            return (
-              <button
-                key={js.id}
-                type="button"
-                onClick={() => selectJs(js.id)}
-                className="w-full text-left p-4 rounded-[14px] border transition-all cursor-pointer"
-                style={{
-                  background: isSelected ? 'var(--accent-light)' : 'var(--bg-surface)',
-                  borderColor: isSelected ? 'var(--accent)' : 'var(--border-subtle)',
-                  boxShadow: 'var(--shadow-xs)',
-                }}
-              >
-                <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <span className={`badge ${isSelected ? 'badge-accent' : 'badge-neutral'}`}>
-                    {js.code}
-                  </span>
-                  {complete ? (
-                    <span className="badge badge-success">
-                      <CheckCircle2 size={11} /> Tuntas
+              return (
+                <button
+                  key={js.id}
+                  type="button"
+                  onClick={() => selectJs(js.id)}
+                  className="w-full text-left p-3.5 rounded-[12px] border transition-all cursor-pointer"
+                  style={{
+                    background: isSelected ? 'var(--accent-light)' : 'var(--bg-subtle)',
+                    borderColor: isSelected ? 'var(--accent)' : 'var(--border-subtle)',
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <span className={`badge ${isSelected ? 'badge-accent' : 'badge-neutral'}`}>
+                      {js.code}
                     </span>
-                  ) : (
-                    <span className="text-[11px] font-bold tabular" style={{ color: 'var(--text-muted)' }}>
-                      {doneSteps}/{len} Langkah
-                    </span>
-                  )}
-                </div>
-                <div className="text-[13.5px] font-extrabold mb-1" style={{ color: 'var(--text-main)' }}>
-                  {js.title}
-                </div>
-                <div className="flex items-center gap-3 text-[11.5px]" style={{ color: 'var(--text-muted)' }}>
-                  <span>{js.phase}</span>
-                  <span>•</span>
-                  <span>{js.duration}</span>
-                </div>
-              </button>
-            );
-          })}
+                    {complete ? (
+                      <span className="badge badge-success">
+                        <CheckCircle2 size={11} /> Tuntas
+                      </span>
+                    ) : (
+                      <span className="text-[11px] font-bold tabular" style={{ color: 'var(--text-muted)' }}>
+                        {doneSteps}/{len} Langkah
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[13px] font-extrabold mb-0.5" style={{ color: 'var(--text-main)' }}>
+                    {js.title}
+                  </div>
+                  <div className="flex items-center gap-2 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                    <span>{js.phase}</span>
+                    <span>•</span>
+                    <span>{js.duration}</span>
+                  </div>
+                </button>
+              );
+            })}
+          </CollapsibleSection>
         </div>
 
         <div className="lg:col-span-8">

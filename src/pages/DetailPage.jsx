@@ -9,6 +9,7 @@ import Breadcrumb from '../components/Breadcrumb';
 import ImageZoom from '../components/ImageZoom';
 import QuizSection from '../components/QuizSection';
 import ToolCard from '../components/ToolCard';
+import CollapsibleSection from '../components/CollapsibleSection';
 import { useApp } from '../context/AppContext';
 import { getCategoryLabel, getCategoryBadgeClass, getCategoryCode } from '../utils/helpers';
 
@@ -28,7 +29,7 @@ const DetailPage = () => {
     saveToolNote,
     isTeacherRole,
     presentationMode,
-    togglePresentationMode,
+    openPresentation,
   } = useApp();
 
   const tool = getToolById(id);
@@ -132,12 +133,12 @@ const DetailPage = () => {
 
           <button
             type="button"
-            onClick={togglePresentationMode}
+            onClick={() => openPresentation({ type: 'tool', id: tool.id })}
             className={`btn ${presentationMode ? 'btn-primary' : ''}`}
-            title="Mode Presentasi Proyektor Kelas"
+            title="Buka Slide Presentasi Infografis PPT & Kuis"
           >
             <Monitor size={15} />
-            <span className="hidden sm:inline">Presentasi</span>
+            <span className="hidden sm:inline">Presentasi PPT</span>
           </button>
         </div>
       </div>
@@ -317,47 +318,41 @@ const DetailPage = () => {
             )}
           </div>
 
-          {/* Maintenance & Facts */}
+          {/* Maintenance & Facts (Collapsible for Minimalist View) */}
           {(tool.maintenance?.length > 0 || tool.interestingFacts?.length > 0) && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {tool.maintenance?.length > 0 && (
-                <div className="panel">
-                  <div className="panel-header">
-                    <h3 className="flex items-center gap-2">
-                      <Wrench size={15} style={{ color: 'var(--accent)' }} /> Perawatan &amp; Penyimpanan (5R)
-                    </h3>
-                  </div>
-                  <div className="panel-body">
-                    <ul className="space-y-2 m-0 p-0 list-none">
-                      {tool.maintenance.map((m, idx) => (
-                        <li key={idx} className="flex items-start gap-2 text-[13px]" style={{ color: 'var(--text-secondary)' }}>
-                          <span className="w-1.5 h-1.5 rounded-full mt-2 shrink-0" style={{ background: 'var(--accent)' }} />
-                          <span>{m}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
+                <CollapsibleSection
+                  title="Perawatan & Penyimpanan (5R)"
+                  icon={Wrench}
+                  defaultOpen={true}
+                >
+                  <ul className="space-y-2 m-0 p-0 list-none">
+                    {tool.maintenance.map((m, idx) => (
+                      <li key={idx} className="flex items-start gap-2 text-[13px]" style={{ color: 'var(--text-secondary)' }}>
+                        <span className="w-1.5 h-1.5 rounded-full mt-2 shrink-0" style={{ background: 'var(--accent)' }} />
+                        <span>{m}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </CollapsibleSection>
               )}
 
               {tool.interestingFacts?.length > 0 && (
-                <div className="panel">
-                  <div className="panel-header">
-                    <h3 className="flex items-center gap-2">
-                      <Sparkles size={15} style={{ color: 'var(--accent)' }} /> Wawasan Industri Otomotif
-                    </h3>
-                  </div>
-                  <div className="panel-body">
-                    <ul className="space-y-2 m-0 p-0 list-none">
-                      {tool.interestingFacts.map((fact, idx) => (
-                        <li key={idx} className="flex items-start gap-2 text-[13px]" style={{ color: 'var(--text-secondary)' }}>
-                          <span className="w-1.5 h-1.5 rounded-full mt-2 shrink-0" style={{ background: 'var(--k3-blue)' }} />
-                          <span>{fact}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
+                <CollapsibleSection
+                  title="Wawasan Industri Otomotif"
+                  icon={Sparkles}
+                  defaultOpen={false}
+                >
+                  <ul className="space-y-2 m-0 p-0 list-none">
+                    {tool.interestingFacts.map((fact, idx) => (
+                      <li key={idx} className="flex items-start gap-2 text-[13px]" style={{ color: 'var(--text-secondary)' }}>
+                        <span className="w-1.5 h-1.5 rounded-full mt-2 shrink-0" style={{ background: 'var(--k3-blue)' }} />
+                        <span>{fact}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </CollapsibleSection>
               )}
             </div>
           )}
@@ -408,26 +403,21 @@ const DetailPage = () => {
             );
           })()}
 
-          {/* Personal Study Notes */}
-          <div className="panel no-print">
-            <div className="panel-header">
-              <h3 className="flex items-center gap-2">
-                <FileText size={15} style={{ color: 'var(--accent)' }} />
-                Catatan Belajar Pribadi / Poin Penting
-              </h3>
-              <span className="text-[11.5px]" style={{ color: 'var(--text-light)' }}>
-                Tersimpan otomatis
-              </span>
-            </div>
-            <div className="panel-body">
-              <textarea
-                value={noteVal}
-                onChange={(e) => saveToolNote(tool.id, e.target.value)}
-                placeholder={`Tulis rangkuman ukuran, spesifikasi torsi, atau catatan praktik untuk ${tool.name}...`}
-                className="textarea"
-              />
-            </div>
-          </div>
+          {/* Personal Study Notes (Collapsible) */}
+          <CollapsibleSection
+            title="Catatan Belajar Pribadi / Poin Penting"
+            subtitle="Tersimpan otomatis"
+            icon={FileText}
+            defaultOpen={Boolean(noteVal)}
+            className="no-print"
+          >
+            <textarea
+              value={noteVal}
+              onChange={(e) => saveToolNote(tool.id, e.target.value)}
+              placeholder={`Tulis rangkuman ukuran, spesifikasi torsi, atau catatan praktik untuk ${tool.name}...`}
+              className="textarea"
+            />
+          </CollapsibleSection>
 
           {/* Mini Quiz */}
           {tool.quizQuestions?.length > 0 && (
@@ -440,20 +430,19 @@ const DetailPage = () => {
             </div>
           )}
 
-          {/* Related Tools */}
+          {/* Related Tools (Collapsible) */}
           {relatedTools.length > 0 && (
-            <div className="panel no-print">
-              <div className="panel-header">
-                <h3>Peralatan Terkait di Bengkel</h3>
+            <CollapsibleSection
+              title="Peralatan Terkait di Bengkel"
+              defaultOpen={false}
+              className="no-print"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {relatedTools.map((rel) => (
+                  <ToolCard key={rel.id} tool={rel} />
+                ))}
               </div>
-              <div className="panel-body">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  {relatedTools.map((rel) => (
-                    <ToolCard key={rel.id} tool={rel} />
-                  ))}
-                </div>
-              </div>
-            </div>
+            </CollapsibleSection>
           )}
 
           {/* Prev / Next Navigation */}

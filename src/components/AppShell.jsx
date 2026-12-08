@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import ToolImage from './ToolImage';
+import PresentationDeck from './PresentationDeck';
 
 const ICON_MAP = {
   Wrench,
@@ -147,13 +148,45 @@ const AppShell = ({ children }) => {
     setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  // Dynamic Sidebar Menu Tree
+  // Role-Tailored Dynamic Sidebar Menu Tree (Zero Redundancy)
   const menuGroups = useMemo(() => {
     const catItems = allCategories.map((c) => ({
       key: `/kategori/${c.slug}`,
       label: c.name,
       count: allTools.filter((t) => t.category === c.id || t.category === c.slug).length,
     }));
+
+    if (userProfile.roleCode === 'TOOLMAN / K3') {
+      return [
+        {
+          id: 'praktikum',
+          label: 'Operasional K3LH & Praktikum',
+          icon: ShieldCheck,
+          items: [
+            { key: '/k3lh', label: 'K3LH, 5R & Kalkulator Torsi' },
+            { key: '/jobsheet', label: 'Checklist Jobsheet / LKPD', count: allJobsheets.length },
+          ],
+        },
+        {
+          id: 'materi',
+          label: 'Inventaris Peralatan Bengkel',
+          icon: Wrench,
+          items: [
+            { key: '/katalog', label: 'Master Inventaris Alat', count: allTools.length },
+            ...catItems,
+          ],
+        },
+        {
+          id: 'guru',
+          label: 'Pengelolaan Bengkel',
+          icon: Settings2,
+          items: [
+            { key: '/admin', label: 'Studio Inventaris & K3LH' },
+            { key: '/bookmark', label: 'Alat Ditandai', count: bookmarks.length },
+          ],
+        },
+      ];
+    }
 
     return [
       {
@@ -186,15 +219,15 @@ const AppShell = ({ children }) => {
       },
       {
         id: 'guru',
-        label: 'Personalisasi & Studio Guru',
+        label: 'Studio Manajemen Guru',
         icon: Settings2,
         items: [
-          { key: '/bookmark', label: 'Koleksi Bookmark', count: bookmarks.length },
           { key: '/admin', label: 'Studio Guru (CRUD Semua)' },
+          { key: '/bookmark', label: 'Koleksi Bookmark', count: bookmarks.length },
         ],
       },
     ];
-  }, [allCategories, allTools, allJobsheets.length, bookmarks.length, appSettings.preTestCount, appSettings.postTestCount]);
+  }, [allCategories, allTools, allJobsheets.length, bookmarks.length, appSettings.preTestCount, appSettings.postTestCount, userProfile.roleCode]);
 
   const filteredMenuGroups = useMemo(() => {
     const q = sidebarSearch.trim().toLowerCase();
@@ -805,40 +838,42 @@ const AppShell = ({ children }) => {
               <div className="topbar-right" ref={profileWrapRef}>
                 <button
                   type="button"
-                  className="cmd-trigger"
+                  className="icon-ghost-btn"
                   onClick={() => setSearchOpen(true)}
                   title="Pencarian Cepat (Ctrl+K)"
+                  aria-label="Cari alat"
                 >
-                  <Search size={14} style={{ color: 'var(--accent)' }} />
-                  <span>Cari alat / LKPD...</span>
-                  <kbd className="cmd-kbd">Ctrl K</kbd>
+                  <Search size={17} />
                 </button>
-
-                <Link
-                  to="/admin"
-                  className={`btn btn-sm hidden lg:inline-flex ${p === '/admin' ? 'btn-primary' : ''}`}
-                  title="Buka Studio Manajemen Konten"
-                >
-                  <Settings2 size={14} />
-                  <span>Studio CRUD</span>
-                </Link>
 
                 <button
                   type="button"
-                  className="btn btn-icon hidden sm:inline-flex"
+                  className="btn btn-sm hidden sm:inline-flex"
                   onClick={togglePresentationMode}
-                  title="Mode Presentasi Proyektor Kelas"
+                  title="Buka Slide Presentasi Infografis PPT"
                 >
-                  <Monitor size={15} />
+                  <Monitor size={14} style={{ color: 'var(--accent)' }} />
+                  <span>Presentasi PPT</span>
                 </button>
 
                 <button
                   type="button"
-                  className="btn btn-icon hidden md:inline-flex"
+                  className="icon-ghost-btn hidden md:inline-flex"
+                  onClick={toggleDarkMode}
+                  title={darkMode ? 'Mode Terang' : 'Mode Gelap'}
+                  aria-label="Toggle mode gelap"
+                >
+                  {darkMode ? <Sun size={17} /> : <Moon size={17} />}
+                </button>
+
+                <button
+                  type="button"
+                  className="icon-ghost-btn hidden lg:inline-flex"
                   onClick={toggleFullscreen}
                   title={isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}
+                  aria-label="Layar penuh"
                 >
-                  {isFullscreen ? <Minimize size={15} /> : <Maximize size={15} />}
+                  {isFullscreen ? <Minimize size={16} /> : <Maximize size={16} />}
                 </button>
 
                 <button
@@ -869,17 +904,8 @@ const AppShell = ({ children }) => {
 
       {/* ==================== UNIFIED MODALS & OVERLAYS (ALL ROLES!) ==================== */}
 
-      {/* Presentation Mode Exit Pill */}
-      {presentationMode && (
-        <button
-          type="button"
-          onClick={togglePresentationMode}
-          className="fixed bottom-5 right-5 z-[130] btn btn-primary shadow-lg"
-        >
-          <Monitor size={15} />
-          <span>Keluar Mode Presentasi (Esc)</span>
-        </button>
-      )}
+      {/* Interactive PPT Infographic Presentation Deck */}
+      <PresentationDeck />
 
       {/* Command Search Palette (Ctrl+K) */}
       {searchOpen && (

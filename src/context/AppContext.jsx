@@ -163,6 +163,7 @@ export const AppProvider = ({ children }) => {
     () => localStorage.getItem('smk_sidebar_collapsed') === '1'
   );
   const [presentationMode, setPresentationMode] = useState(false);
+  const [presentationTarget, setPresentationTarget] = useState(null);
   const [searchOpen, setSearchOpen] = useState(false);
 
   // Global App Settings & Global Image Settings (auto-upgrade legacy brand name)
@@ -616,11 +617,21 @@ export const AppProvider = ({ children }) => {
   const togglePresentationMode = useCallback(() => {
     const next = !presentationMode;
     setPresentationMode(next);
-    showToast(
-      next ? 'Mode Presentasi Proyektor aktif (Tekan Esc untuk keluar)' : 'Mode Presentasi dinonaktifkan',
-      'info'
-    );
+    if (!next) setPresentationTarget(null);
+    if (next) {
+      showToast('Mode Presentasi PPT aktif — gunakan panah ← → atau Esc untuk menutup', 'info');
+    }
   }, [presentationMode, showToast]);
+
+  const openPresentation = useCallback((target = null) => {
+    setPresentationTarget(target);
+    setPresentationMode(true);
+  }, []);
+
+  const closePresentation = useCallback(() => {
+    setPresentationMode(false);
+    setPresentationTarget(null);
+  }, []);
 
   const updateAppSettings = useCallback((patch) => {
     setAppSettings((prev) => {
@@ -1155,7 +1166,7 @@ export const AppProvider = ({ children }) => {
     theme, setTheme,
     darkMode, toggleDarkMode,
     sidebarCollapsed, toggleSidebarCollapsed,
-    presentationMode, togglePresentationMode,
+    presentationMode, presentationTarget, togglePresentationMode, openPresentation, closePresentation,
     searchOpen, setSearchOpen,
     appSettings, updateAppSettings,
     globalImageSettings, updateGlobalImageSettings,
