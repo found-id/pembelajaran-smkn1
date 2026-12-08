@@ -1522,42 +1522,40 @@ const PresentationDeck = () => {
           </div>
         )}
 
-        {/* Center PPT Slide Canvas */}
-        <div className="flex-1 overflow-y-auto p-3 sm:p-5 lg:p-7 flex items-center justify-center">
-          <div className="w-full max-w-7xl my-auto">
+        {/* Center PPT Slide Canvas (Full-Canvas, No Outer Card) */}
+        <div
+          className="flex-1 overflow-y-auto px-5 sm:px-10 lg:px-16 py-6 sm:py-8 flex flex-col justify-center"
+          style={{ background: 'var(--bg-surface)' }}
+        >
+          <div className="w-full max-w-[1380px] mx-auto my-auto">
             <motion.div
               key={`${activeDeckSpec.type}-${activeDeckSpec.id || 'root'}-${currentSlide.id}`}
               custom={direction}
               variants={slideVariants}
               initial="enter"
               animate="center"
-              className="rounded-[22px] border p-5 sm:p-8 lg:p-10 shadow-md"
-              style={{
-                background: 'var(--bg-surface)',
-                borderColor: 'var(--border-subtle)',
-              }}
             >
-                {/* Slide Header */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-6 border-b" style={{ borderColor: 'var(--border-light)' }}>
-                  <div>
-                    <span className="text-[11px] font-extrabold uppercase tracking-wider block mb-1" style={{ color: 'var(--accent)' }}>
-                      {currentSlide.tag}
-                    </span>
-                    <h2 className="text-[20px] sm:text-[26px] font-extrabold tracking-tight m-0" style={{ color: 'var(--text-main)' }}>
-                      {currentSlide.title}
-                    </h2>
-                  </div>
-                  <span
-                    className="px-3 py-1 rounded-full text-xs font-extrabold tabular border"
-                    style={{ background: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
-                  >
-                    Slide {safeIndex + 1} / {totalSlides}
+              {/* Slide Header */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-6 border-b" style={{ borderColor: 'var(--border-light)' }}>
+                <div>
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider block mb-1" style={{ color: 'var(--accent)' }}>
+                    {currentSlide.tag}
                   </span>
+                  <h2 className="text-[22px] sm:text-[30px] font-extrabold tracking-tight m-0" style={{ color: 'var(--text-main)' }}>
+                    {currentSlide.title}
+                  </h2>
                 </div>
+                <span
+                  className="px-3.5 py-1 rounded-full text-xs font-extrabold tabular border"
+                  style={{ background: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+                >
+                  Slide {safeIndex + 1} / {totalSlides}
+                </span>
+              </div>
 
-                {/* Slide Dynamic Infographic Content */}
-                {renderSlideBody(currentSlide)}
-              </motion.div>
+              {/* Slide Dynamic Infographic Content */}
+              {renderSlideBody(currentSlide)}
+            </motion.div>
           </div>
         </div>
       </div>
