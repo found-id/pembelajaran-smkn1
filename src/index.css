@@ -919,10 +919,10 @@ html, body {
   white-space: nowrap;
 }
 
-.badge-success { background: var(--k3-green-soft); color: var(--k3-green-text); }
-.badge-warning { background: var(--k3-amber-soft); color: var(--k3-amber-text); }
+.badge-success { background: var(--accent-light); color: var(--accent-hover); border: 1px solid var(--accent-border); }
+.badge-warning { background: var(--bg-subtle); color: var(--text-secondary); border: 1px solid var(--border-subtle); }
 .badge-danger  { background: var(--k3-red-soft); color: var(--k3-red-text); }
-.badge-info    { background: var(--k3-blue-soft); color: var(--k3-blue-text); }
+.badge-info    { background: var(--accent-light); color: var(--accent-hover); }
 .badge-accent  { background: var(--accent-light); color: var(--accent-hover); border: 1px solid var(--accent-border); }
 .badge-neutral { background: var(--bg-subtle); color: var(--text-secondary); }
 

@@ -206,12 +206,6 @@ const LandingPage = () => {
     <div className="space-y-5">
       <div className="dash-toolbar anim-fade-up">
         <div className="dash-toolbar-title">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="badge badge-accent">
-              {isToolman ? 'Operasional Bengkel & K3LH' : 'Kurikulum Merdeka SMK'}
-            </span>
-            <span className="badge badge-success">TA {appSettings.academicYear}</span>
-          </div>
           <h1>
             {isToolman
               ? 'Pusat Kendali K3LH, Inventaris & Kesiapan Bengkel'

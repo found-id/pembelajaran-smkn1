@@ -247,7 +247,7 @@ const AppShell = ({ children }) => {
     if (p === '/') {
       return {
         title: 'Executive Learning Dashboard',
-        subtitle: `${appSettings.schoolName} • Tahun Ajaran ${appSettings.academicYear}`,
+        subtitle: appSettings.schoolName,
       };
     }
     if (p === '/katalog') {

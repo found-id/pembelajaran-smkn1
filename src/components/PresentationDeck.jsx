@@ -85,6 +85,7 @@ const PresentationDeck = () => {
   const [direction, setDirection] = useState(1);
   const [outlineOpen, setOutlineOpen] = useState(false);
   const [isBrowserFullscreen, setIsBrowserFullscreen] = useState(false);
+  const [galleryPerSlide, setGalleryPerSlide] = useState(4); // 1 | 4 tools per slide
 
   // Interactive Quiz State inside PPT Deck
   const [quizAnswers, setQuizAnswers] = useState({});
@@ -234,13 +235,14 @@ const PresentationDeck = () => {
           toolCount: catTools.length,
         });
 
-        const toolGroups = chunkArray(catTools, 4);
+        const toolGroups = chunkArray(catTools, galleryPerSlide);
         toolGroups.forEach((group, idx) => {
           slides.push({
-            id: `cat-gallery-${idx}`,
-            tag: `${cat.name} • Galeri ${idx + 1}/${toolGroups.length}`,
-            title: `Katalog Visual ${cat.name}`,
-            kind: 'tool-gallery',
+            id: `cat-gallery-${galleryPerSlide}-${idx}`,
+            tag: `${cat.name} • ${galleryPerSlide === 1 ? `Alat ${idx + 1}/${toolGroups.length}` : `Galeri ${idx + 1}/${toolGroups.length}`}`,
+            title: galleryPerSlide === 1 ? group[0].name : `Katalog Visual ${cat.name}`,
+            kind: galleryPerSlide === 1 ? 'tool-cover' : 'tool-gallery',
+            tool: group[0],
             tools: group,
           });
         });
@@ -416,7 +418,7 @@ const PresentationDeck = () => {
     }
 
     return { title: deckTitle, slides };
-  }, [activeDeckSpec, allCategories, allJobsheets, allTools, appSettings, generalQuestions, k3Data]);
+  }, [activeDeckSpec, allCategories, allJobsheets, allTools, appSettings, generalQuestions, k3Data, galleryPerSlide]);
 
   // Reset slide index when deck changes
   useEffect(() => {
@@ -685,7 +687,7 @@ const PresentationDeck = () => {
 
             <motion.div variants={itemVariants} className="lg:col-span-5">
               <div
-                className="rounded-[20px] border overflow-hidden h-[240px] sm:h-[310px] shadow-sm"
+                className="rounded-[20px] border overflow-hidden h-[260px] sm:h-[340px] lg:h-[380px] shadow-sm"
                 style={{ background: '#ffffff', borderColor: 'var(--border-subtle)' }}
               >
                 <ToolImage tool={t} className="w-full h-full" />
@@ -952,25 +954,28 @@ const PresentationDeck = () => {
               <motion.div
                 key={t.id}
                 variants={itemVariants}
-                className="p-3.5 rounded-[16px] border flex items-center gap-3.5"
+                className="rounded-[18px] border overflow-hidden flex flex-col justify-between transition-all hover:border-[var(--accent-border)]"
                 style={{ background: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}
               >
-                <div className="w-24 h-24 rounded-[12px] overflow-hidden shrink-0 border bg-white" style={{ borderColor: 'var(--border-light)' }}>
+                <div className="h-40 sm:h-44 w-full bg-white border-b overflow-hidden" style={{ borderColor: 'var(--border-light)' }}>
                   <ToolImage tool={t} className="w-full h-full" />
                 </div>
-                <div className="min-w-0 flex-1">
-                  <strong className="block text-[14.5px] font-extrabold truncate" style={{ color: 'var(--text-main)' }}>
-                    {t.name}
-                  </strong>
-                  <p className="text-[12.5px] line-clamp-2 my-1" style={{ color: 'var(--text-secondary)' }}>
-                    {t.shortDescription}
-                  </p>
+                <div className="p-4 flex items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <strong className="block text-[15px] font-extrabold truncate" style={{ color: 'var(--text-main)' }}>
+                      {t.name}
+                    </strong>
+                    <p className="text-[12.5px] line-clamp-2 m-0 mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                      {t.shortDescription}
+                    </p>
+                  </div>
                   <button
                     type="button"
                     onClick={() => openPresentation({ type: 'tool', id: t.id })}
-                    className="btn btn-sm !h-7 !text-[11.5px] mt-1"
+                    className="btn btn-sm btn-primary shrink-0"
+                    title="Buka slide lengkap alat ini"
                   >
-                    Buka Slide Alat Ini <ArrowRight size={12} />
+                    <ArrowRight size={14} />
                   </button>
                 </div>
               </motion.div>
@@ -1337,6 +1342,31 @@ const PresentationDeck = () => {
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          {activeDeckSpec.type === 'category' && (
+            <div
+              className="hidden sm:inline-flex items-center p-0.5 rounded-[9px] border mr-1"
+              style={{ background: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}
+              title="Jumlah alat per slide"
+            >
+              {[1, 4].map((cnt) => (
+                <button
+                  key={cnt}
+                  type="button"
+                  onClick={() => {
+                    setGalleryPerSlide(cnt);
+                    setSlideIndex(0);
+                  }}
+                  className="px-2.5 py-1 rounded-[7px] text-[11.5px] font-bold border-none cursor-pointer transition-all"
+                  style={{
+                    background: galleryPerSlide === cnt ? 'var(--accent)' : 'transparent',
+                    color: galleryPerSlide === cnt ? '#ffffff' : 'var(--text-muted)',
+                  }}
+                >
+                  {cnt} Alat/Slide
+                </button>
+              ))}
+            </div>
+          )}
           <button
             type="button"
             onClick={toggleDarkMode}
@@ -1449,22 +1479,20 @@ const PresentationDeck = () => {
         )}
 
         {/* Center PPT Slide Canvas */}
-        <div className="flex-1 overflow-y-auto p-3 sm:p-6 lg:p-8 flex items-center justify-center">
-          <div className="w-full max-w-5xl my-auto">
-            <AnimatePresence mode="wait" custom={direction}>
-              <motion.div
-                key={`${activeDeckSpec.type}-${activeDeckSpec.id || 'root'}-${currentSlide.id}`}
-                custom={direction}
-                variants={slideVariants}
-                initial="enter"
-                animate="center"
-                exit="exit"
-                className="rounded-[22px] border p-5 sm:p-8 lg:p-10 shadow-md"
-                style={{
-                  background: 'var(--bg-surface)',
-                  borderColor: 'var(--border-subtle)',
-                }}
-              >
+        <div className="flex-1 overflow-y-auto p-3 sm:p-5 lg:p-7 flex items-center justify-center">
+          <div className="w-full max-w-7xl my-auto">
+            <motion.div
+              key={`${activeDeckSpec.type}-${activeDeckSpec.id || 'root'}-${currentSlide.id}`}
+              custom={direction}
+              variants={slideVariants}
+              initial="enter"
+              animate="center"
+              className="rounded-[22px] border p-5 sm:p-8 lg:p-10 shadow-md"
+              style={{
+                background: 'var(--bg-surface)',
+                borderColor: 'var(--border-subtle)',
+              }}
+            >
                 {/* Slide Header */}
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-6 border-b" style={{ borderColor: 'var(--border-light)' }}>
                   <div>
@@ -1486,7 +1514,6 @@ const PresentationDeck = () => {
                 {/* Slide Dynamic Infographic Content */}
                 {renderSlideBody(currentSlide)}
               </motion.div>
-            </AnimatePresence>
           </div>
         </div>
       </div>
