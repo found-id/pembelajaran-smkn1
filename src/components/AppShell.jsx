@@ -10,6 +10,7 @@ import {
 import { useApp } from '../context/AppContext';
 import ToolImage from './ToolImage';
 import PresentationDeck from './PresentationDeck';
+import PageTour from './PageTour';
 
 const ICON_MAP = {
   Wrench,
@@ -78,6 +79,7 @@ const AppShell = ({ children }) => {
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [guideModalOpen, setGuideModalOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [profileForm, setProfileForm] = useState(userProfile);
 
@@ -377,11 +379,11 @@ const AppShell = ({ children }) => {
           className="profile-menu-item"
           onClick={() => {
             setProfileMenuOpen(false);
-            setGuideModalOpen(true);
+            setTourOpen(true);
           }}
         >
           <CircleHelp size={15} style={{ color: 'var(--accent)' }} />
-          <span>Panduan Halaman Ini</span>
+          <span>Panduan Interaktif Halaman Ini</span>
         </button>
 
         {userProfile.roleCode !== 'SISWA' && (
@@ -579,6 +581,16 @@ const AppShell = ({ children }) => {
                     </span>
                   )}
                 </Link>
+
+                <button
+                  type="button"
+                  className="icon-ghost-btn"
+                  onClick={() => setTourOpen(true)}
+                  title="Panduan Interaktif Halaman Ini"
+                  aria-label="Panduan halaman"
+                >
+                  <CircleHelp size={17} />
+                </button>
 
                 <button
                   type="button"
@@ -858,6 +870,16 @@ const AppShell = ({ children }) => {
 
                 <button
                   type="button"
+                  className="icon-ghost-btn"
+                  onClick={() => setTourOpen(true)}
+                  title="Panduan Interaktif Halaman Ini"
+                  aria-label="Panduan halaman"
+                >
+                  <CircleHelp size={17} />
+                </button>
+
+                <button
+                  type="button"
                   className="icon-ghost-btn hidden md:inline-flex"
                   onClick={toggleDarkMode}
                   title={darkMode ? 'Mode Terang' : 'Mode Gelap'}
@@ -906,6 +928,13 @@ const AppShell = ({ children }) => {
 
       {/* Interactive PPT Infographic Presentation Deck */}
       <PresentationDeck />
+
+      {/* Interactive Per-Page Spotlight Hint Tour */}
+      <PageTour
+        open={tourOpen}
+        onClose={() => setTourOpen(false)}
+        roleCode={userProfile.roleCode}
+      />
 
       {/* Command Search Palette (Ctrl+K) */}
       {searchOpen && (

@@ -433,6 +433,18 @@ const PresentationDeck = () => {
         });
       }
 
+      const firstVideoTool = allTools.find((t) => Boolean(t.youtubeVideoId));
+      if (firstVideoTool) {
+        slides.push({
+          id: 'ov-video',
+          tag: 'Demonstrasi Bengkel',
+          title: `Video Praktik: ${firstVideoTool.name}`,
+          kind: 'tool-video',
+          ytId: extractYoutubeId(firstVideoTool.youtubeVideoId),
+          toolName: firstVideoTool.name,
+        });
+      }
+
       generalQuestions.slice(0, 3).forEach((q, idx, arr) => {
         slides.push({
           id: `ov-quiz-${idx}`,
