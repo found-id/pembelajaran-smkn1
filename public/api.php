@@ -128,6 +128,21 @@ function ensureSchema(PDO $pdo): void {
             api_token VARCHAR(128) DEFAULT NULL,
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+        CREATE TABLE IF NOT EXISTS live_sessions (
+            session_key VARCHAR(120) PRIMARY KEY,
+            student_name VARCHAR(160) NOT NULL,
+            student_class VARCHAR(80) DEFAULT '',
+            student_nis VARCHAR(64) DEFAULT '',
+            exam_mode VARCHAR(16) NOT NULL,
+            current_index INT DEFAULT 0,
+            answered_count INT DEFAULT 0,
+            total_questions INT DEFAULT 1,
+            current_score INT DEFAULT 0,
+            percentage INT DEFAULT 0,
+            status VARCHAR(24) DEFAULT 'in_progress',
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     ");
 }
 
@@ -440,7 +455,42 @@ if ($action === 'auth_login') {
     ]);
 }
 
-// ==================== STUDENT CBT ATTEMPT LOGGING ====================
+// ==================== STUDENT CBT ATTEMPT & REALTIME HEARTBEAT ====================
+if ($action === 'heartbeat_attempt') {
+    $sessionKey = substr(preg_replace('/[^a-zA-Z0-9_-]/', '', (string) ($body['session_key'] ?? '')), 0, 110);
+    if ($sessionKey === '') {
+        respond(422, ['ok' => false, 'error' => 'session_key required']);
+    }
+    $mode = in_array($body['exam_mode'] ?? '', ['pre', 'post'], true) ? $body['exam_mode'] : 'pre';
+    $name = substr(trim((string) ($body['student_name'] ?? 'Peserta Didik')), 0, 150);
+    $kelas = substr(trim((string) ($body['student_class'] ?? '')), 0, 75);
+    $nis = substr(trim((string) ($body['student_nis'] ?? '')), 0, 60);
+    $curIdx = max(0, (int) ($body['current_index'] ?? 0));
+    $answered = max(0, (int) ($body['answered_count'] ?? 0));
+    $total = max(1, (int) ($body['total_questions'] ?? 1));
+    $score = max(0, (int) ($body['current_score'] ?? 0));
+    $pct = max(0, min(100, (int) ($body['percentage'] ?? 0)));
+    $status = in_array($body['status'] ?? '', ['in_progress', 'finished'], true) ? $body['status'] : 'in_progress';
+
+    $stmt = $pdo->prepare("
+        INSERT INTO live_sessions (session_key, student_name, student_class, student_nis, exam_mode, current_index, answered_count, total_questions, current_score, percentage, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE
+            student_name = VALUES(student_name),
+            student_class = VALUES(student_class),
+            student_nis = VALUES(student_nis),
+            exam_mode = VALUES(exam_mode),
+            current_index = VALUES(current_index),
+            answered_count = VALUES(answered_count),
+            total_questions = VALUES(total_questions),
+            current_score = VALUES(current_score),
+            percentage = VALUES(percentage),
+            status = VALUES(status)
+    ");
+    $stmt->execute([$sessionKey, $name, $kelas, $nis, $mode, $curIdx, $answered, $total, $score, $pct, $status]);
+    respond(200, ['ok' => true]);
+}
+
 if ($action === 'save_attempt') {
     $mode = in_array($body['exam_mode'] ?? '', ['pre', 'post'], true) ? $body['exam_mode'] : 'pre';
     $score = max(0, (int) ($body['score'] ?? 0));
@@ -473,8 +523,9 @@ if ($action === 'save_attempt') {
 verifyAdminAccess($pdo, $env);
 
 if ($action === 'list_attempts') {
-    $rows = $pdo->query('SELECT id, student_name, student_class, student_nis, exam_mode, score, total_questions, percentage, grade, created_at FROM exam_attempts ORDER BY id DESC LIMIT 200')->fetchAll();
-    respond(200, ['ok' => true, 'attempts' => $rows]);
+    $rows = $pdo->query('SELECT id, student_name, student_class, student_nis, exam_mode, score, total_questions, percentage, grade, created_at FROM exam_attempts ORDER BY id DESC LIMIT 300')->fetchAll();
+    $live = $pdo->query("SELECT session_key, student_name, student_class, student_nis, exam_mode, current_index, answered_count, total_questions, current_score, percentage, status, updated_at FROM live_sessions WHERE status = 'in_progress' AND updated_at >= (NOW() - INTERVAL 20 MINUTE) ORDER BY updated_at DESC LIMIT 100")->fetchAll();
+    respond(200, ['ok' => true, 'attempts' => $rows, 'liveSessions' => $live]);
 }
 
 if ($action === 'upsert_category') {

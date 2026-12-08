@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   Plus, Edit2, Trash2, Save, X, Maximize2, Minimize2, RotateCcw,
-  Database, RefreshCw, CheckCircle2, CloudOff, KeyRound
+  Database, RefreshCw, CheckCircle2, CloudOff, KeyRound, Activity, Download, Users
 } from 'lucide-react';
 import { generateId, slugify } from '../utils/helpers';
+import { sqlApiRequest } from '../lib/sqlClient';
 
 // Reusable Modal / Fullscreen Studio Wrapper for Sub-Editors
 export const StudioModal = ({
@@ -1549,6 +1550,281 @@ export const SystemSettingsManager = ({
             </button>
           </div>
         </div>
+      </div>
+    </div>
+  );
+};
+
+/* ==================== 6. REALTIME STUDENT MONITORING & EVALUATION ==================== */
+export const StudentResultsManager = ({ kkm = 75, mysqlConnected, adminToken, showToast }) => {
+  const [attempts, setAttempts] = useState([]);
+  const [liveSessions, setLiveSessions] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [authRequired, setAuthRequired] = useState(false);
+  const [search, setSearch] = useState('');
+  const [modeFilter, setModeFilter] = useState('all'); // all | pre | post
+  const [statusFilter, setStatusFilter] = useState('all'); // all | pass | fail
+
+  const fetchResults = useCallback(async (silent = false) => {
+    if (!mysqlConnected) return;
+    if (!silent) setLoading(true);
+    try {
+      const res = await sqlApiRequest('list_attempts', { method: 'GET' });
+      if (res?.status === 401) {
+        setAuthRequired(true);
+        return;
+      }
+      if (res?.ok) {
+        setAuthRequired(false);
+        setAttempts(Array.isArray(res.attempts) ? res.attempts : []);
+        setLiveSessions(Array.isArray(res.liveSessions) ? res.liveSessions : []);
+      }
+    } catch {
+      // silent offline fallback
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  }, [mysqlConnected]);
+
+  useEffect(() => {
+    fetchResults(false);
+    if (!mysqlConnected) return undefined;
+    const timer = setInterval(() => fetchResults(true), 5000);
+    return () => clearInterval(timer);
+  }, [fetchResults, mysqlConnected]);
+
+  const filteredAttempts = attempts.filter((a) => {
+    if (modeFilter !== 'all' && a.exam_mode !== modeFilter) return false;
+    const pass = Number(a.percentage) >= kkm;
+    if (statusFilter === 'pass' && !pass) return false;
+    if (statusFilter === 'fail' && pass) return false;
+    if (search.trim()) {
+      const q = search.toLowerCase();
+      return (
+        String(a.student_name || '').toLowerCase().includes(q) ||
+        String(a.student_class || '').toLowerCase().includes(q) ||
+        String(a.student_nis || '').toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
+  const avgPct =
+    filteredAttempts.length > 0
+      ? Math.round(filteredAttempts.reduce((s, a) => s + Number(a.percentage || 0), 0) / filteredAttempts.length)
+      : 0;
+  const passCount = filteredAttempts.filter((a) => Number(a.percentage) >= kkm).length;
+  const passRate = filteredAttempts.length > 0 ? Math.round((passCount / filteredAttempts.length) * 100) : 0;
+
+  const handleExportCsv = () => {
+    const header = ['Nama Siswa', 'Kelas', 'NIS', 'Jenis Ujian', 'Benar', 'Total Soal', 'Nilai (%)', 'Grade', 'Status', 'Waktu'];
+    const rows = filteredAttempts.map((a) => [
+      a.student_name,
+      a.student_class,
+      a.student_nis,
+      a.exam_mode === 'pre' ? 'Pre-Test' : 'Post-Test',
+      a.score,
+      a.total_questions,
+      a.percentage,
+      a.grade,
+      Number(a.percentage) >= kkm ? 'Kompeten' : 'Remedial',
+      a.created_at,
+    ]);
+    const csv = [header, ...rows]
+      .map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `rekap-nilai-ototools-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast?.('Rekap nilai siswa berhasil diekspor ke CSV', 'success');
+  };
+
+  if (!mysqlConnected) {
+    return (
+      <div className="panel p-8 text-center space-y-2">
+        <Users size={28} className="mx-auto opacity-50" style={{ color: 'var(--accent)' }} />
+        <h3 className="text-[15px] font-extrabold m-0">Monitoring Realtime Memerlukan Server MySQL</h3>
+        <p className="text-[13px] m-0 max-w-md mx-auto" style={{ color: 'var(--text-muted)' }}>
+          Saat ini aplikasi berjalan di mode lokal. Buka versi produksi (<code>ototools.foundshodiq.my.id</code>) untuk memantau pengerjaan soal siswa secara realtime.
+        </p>
+      </div>
+    );
+  }
+
+  if (authRequired || !adminToken) {
+    return (
+      <div className="panel p-8 text-center space-y-3">
+        <KeyRound size={28} className="mx-auto" style={{ color: 'var(--accent)' }} />
+        <h3 className="text-[15px] font-extrabold m-0">Token Admin SQL Diperlukan</h3>
+        <p className="text-[13px] m-0 max-w-md mx-auto" style={{ color: 'var(--text-muted)' }}>
+          Masukkan Token Admin SQL di tab <strong>Pengaturan Sistem</strong> terlebih dahulu agar Anda dapat memantau nilai siswa secara realtime.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      {/* Live Sessions (Students currently answering) */}
+      <div className="panel">
+        <div className="panel-header">
+          <div className="flex items-center gap-2">
+            <Activity size={16} style={{ color: 'var(--accent)' }} />
+            <h3>Sedang Mengerjakan Soal (Realtime • Auto-refresh 5 detik)</h3>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="badge badge-accent tabular">{liveSessions.length} Siswa Aktif</span>
+            <button type="button" onClick={() => fetchResults(false)} className="btn btn-sm" disabled={loading}>
+              <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Refresh
+            </button>
+          </div>
+        </div>
+        <div className="panel-body">
+          {liveSessions.length === 0 ? (
+            <p className="text-[13px] text-center py-4 m-0" style={{ color: 'var(--text-muted)' }}>
+              Belum ada siswa yang sedang aktif mengerjakan ujian CBT dalam 20 menit terakhir.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {liveSessions.map((s) => {
+                const progPct = Math.min(100, Math.round((Number(s.answered_count || 0) / Math.max(1, Number(s.total_questions || 1))) * 100));
+                return (
+                  <div
+                    key={s.session_key}
+                    className="p-3.5 rounded-[12px] border space-y-2"
+                    style={{ background: 'var(--bg-subtle)', borderColor: 'var(--border-subtle)' }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <strong className="block text-[13.5px] truncate" style={{ color: 'var(--text-main)' }}>
+                          {s.student_name}
+                        </strong>
+                        <span className="text-[11.5px]" style={{ color: 'var(--text-muted)' }}>
+                          {s.student_class || '-'} • {s.exam_mode === 'pre' ? 'Pre-Test' : 'Post-Test'}
+                        </span>
+                      </div>
+                      <span className="badge badge-accent tabular shrink-0">{s.percentage}%</span>
+                    </div>
+                    <div>
+                      <div className="flex justify-between text-[11px] mb-1 tabular" style={{ color: 'var(--text-muted)' }}>
+                        <span>Terjawab {s.answered_count}/{s.total_questions}</span>
+                        <span>{progPct}%</span>
+                      </div>
+                      <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--bg-surface)' }}>
+                        <div className="h-full rounded-full transition-all duration-300" style={{ width: `${progPct}%`, background: 'var(--accent)' }} />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Summary KPI */}
+      <div className="kpi-strip">
+        <div className="kpi-card">
+          <div className="kpi-card-head"><span>Total Ujian Selesai</span></div>
+          <div className="kpi-card-val tabular">{filteredAttempts.length}</div>
+          <div className="kpi-card-foot"><span>Tersimpan di MySQL</span></div>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-card-head"><span>Rata-Rata Nilai Kelas</span></div>
+          <div className="kpi-card-val tabular">{avgPct}%</div>
+          <div className="kpi-card-foot"><span>KKM ≥ {kkm}%</span></div>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-card-head"><span>Lulus / Kompeten</span></div>
+          <div className="kpi-card-val tabular">{passCount}</div>
+          <div className="kpi-card-foot"><span className="badge badge-accent tabular">{passRate}% Ketuntasan</span></div>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-card-head"><span>Perlu Remedial</span></div>
+          <div className="kpi-card-val tabular">{filteredAttempts.length - passCount}</div>
+          <div className="kpi-card-foot"><span>Di bawah KKM {kkm}%</span></div>
+        </div>
+      </div>
+
+      {/* Completed Attempts Table */}
+      <div className="table-toolbar attached">
+        <div className="flex flex-wrap items-center gap-2 flex-1">
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Cari nama siswa / kelas / NIS..."
+            className="input !w-full sm:!w-64 !py-1.5"
+          />
+          <select value={modeFilter} onChange={(e) => setModeFilter(e.target.value)} className="select !w-auto !py-1.5">
+            <option value="all">Semua Ujian</option>
+            <option value="pre">Pre-Test</option>
+            <option value="post">Post-Test</option>
+          </select>
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="select !w-auto !py-1.5">
+            <option value="all">Semua Status</option>
+            <option value="pass">Kompeten (≥ KKM)</option>
+            <option value="fail">Remedial (&lt; KKM)</option>
+          </select>
+        </div>
+        <button type="button" onClick={handleExportCsv} className="btn btn-sm" disabled={filteredAttempts.length === 0}>
+          <Download size={13} /> Ekspor CSV
+        </button>
+      </div>
+
+      <div className="table-wrap rounded-table">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Nama Siswa</th>
+              <th>Kelas</th>
+              <th>Ujian</th>
+              <th>Skor</th>
+              <th>Nilai</th>
+              <th>Status</th>
+              <th>Waktu</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredAttempts.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="text-center py-8" style={{ color: 'var(--text-muted)' }}>
+                  Belum ada data hasil ujian yang sesuai filter.
+                </td>
+              </tr>
+            ) : (
+              filteredAttempts.map((a) => {
+                const pass = Number(a.percentage) >= kkm;
+                return (
+                  <tr key={a.id}>
+                    <td>
+                      <strong>{a.student_name}</strong>
+                      {a.student_nis && a.student_nis !== '-' && (
+                        <span className="block text-[11px] tabular" style={{ color: 'var(--text-muted)' }}>NIS: {a.student_nis}</span>
+                      )}
+                    </td>
+                    <td>{a.student_class || '-'}</td>
+                    <td><span className="badge badge-neutral">{a.exam_mode === 'pre' ? 'Pre-Test' : 'Post-Test'}</span></td>
+                    <td className="tabular">{a.score}/{a.total_questions}</td>
+                    <td className="tabular font-extrabold">{a.percentage}% ({a.grade})</td>
+                    <td>
+                      <span className={`badge ${pass ? 'badge-accent' : 'badge-danger'}`}>
+                        {pass ? 'Kompeten' : 'Remedial'}
+                      </span>
+                    </td>
+                    <td className="text-[11.5px] tabular" style={{ color: 'var(--text-muted)' }}>
+                      {a.created_at ? new Date(a.created_at).toLocaleString('id-ID') : '-'}
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
       </div>
     </div>
   );

@@ -79,6 +79,7 @@ const PresentationDeck = () => {
     allJobsheets,
     k3Data,
     generalQuestions,
+    quizPool,
   } = useApp();
 
   const [slideIndex, setSlideIndex] = useState(0);
@@ -375,6 +376,35 @@ const PresentationDeck = () => {
       }
     }
 
+    // ==================== 4b. PRE-TEST / POST-TEST LCD GUIDE ====================
+    else if (activeDeckSpec.type === 'pretest' || activeDeckSpec.type === 'posttest') {
+      const isPre = activeDeckSpec.type === 'pretest';
+      const count = isPre ? (appSettings.preTestCount || 10) : (appSettings.postTestCount || 15);
+      const mins = isPre ? (appSettings.preTestMinutes || 10) : (appSettings.postTestMinutes || 15);
+      const listQs = (quizPool || []).slice(0, count);
+      deckTitle = isPre ? 'Panduan Pre-Test Diagnostik (LCD Kelas)' : 'Panduan Post-Test Evaluasi (LCD Kelas)';
+
+      slides.push({
+        id: `${activeDeckSpec.type}-cover`,
+        tag: `Evaluasi Kelas • KKM ≥ ${appSettings.kkm}`,
+        title: isPre ? 'Briefing Pre-Test Diagnostik' : 'Pembahasan Post-Test Kompetensi',
+        kind: 'k3-cover',
+      });
+
+      listQs.forEach((q, idx) => {
+        slides.push({
+          id: `${activeDeckSpec.type}-q-${idx}`,
+          tag: `${isPre ? 'Pre-Test' : 'Post-Test'} (${mins} Menit) • Soal ${idx + 1}/${listQs.length}`,
+          title: `Diskusi Soal #${idx + 1}: ${q.toolName || 'Evaluasi Otomotif'}`,
+          kind: 'quiz',
+          question: q,
+          qKey: `${activeDeckSpec.type}-${idx}`,
+          number: idx + 1,
+          total: listQs.length,
+        });
+      });
+    }
+
     // ==================== 5. CURRICULUM OVERVIEW DECK ====================
     else {
       deckTitle = `${appSettings.appName} — Ringkasan Kurikulum Otomotif`;
@@ -418,7 +448,7 @@ const PresentationDeck = () => {
     }
 
     return { title: deckTitle, slides };
-  }, [activeDeckSpec, allCategories, allJobsheets, allTools, appSettings, generalQuestions, k3Data, galleryPerSlide]);
+  }, [activeDeckSpec, allCategories, allJobsheets, allTools, appSettings, generalQuestions, k3Data, galleryPerSlide, quizPool]);
 
   // Reset slide index when deck changes
   useEffect(() => {
@@ -1313,9 +1343,11 @@ const PresentationDeck = () => {
             className="select !py-1 !px-2.5 !h-8 !text-[12.5px] font-bold max-w-[185px] sm:max-w-[290px]"
             aria-label="Pilih Topik Presentasi"
           >
-            <optgroup label="Ringkasan & Briefing Bengkel">
+            <optgroup label="Ringkasan &amp; Briefing Bengkel">
               <option value="overview::">Pengantar Kurikulum {appSettings.appName}</option>
               <option value="k3::">Briefing K3LH, 5R &amp; Standar Torsi</option>
+              <option value="pretest::">Panduan Pre-Test (LCD Kelas)</option>
+              <option value="posttest::">Panduan Post-Test (LCD Kelas)</option>
             </optgroup>
             <optgroup label="Modul Kategori">
               {allCategories.map((c) => (

@@ -22,6 +22,7 @@ import {
   K3Manager,
   CbtBankManager,
   SystemSettingsManager,
+  StudentResultsManager,
 } from '../components/AdminSubEditors';
 
 const LOCAL_TOOL_IMAGES = [
@@ -480,6 +481,7 @@ const AdminPage = () => {
     { id: 'jobsheets', label: `LKPD (${allJobsheets.length})`, icon: ClipboardCheck },
     { id: 'k3', label: 'K3LH & Torsi', icon: ShieldCheck },
     { id: 'cbt', label: `Bank Soal CBT (${quizPool.length})`, icon: FileCheck2 },
+    { id: 'results', label: 'Nilai Siswa (Realtime)', icon: FileCheck2 },
     { id: 'settings', label: 'Pengaturan Sistem', icon: Settings2 },
   ];
 
@@ -816,6 +818,16 @@ const AdminPage = () => {
           onSaveQuestion={saveGeneralQuestion}
           onDeleteQuestion={deleteGeneralQuestion}
           askConfirm={askConfirm}
+          showToast={showToast}
+        />
+      )}
+
+      {/* ==================== SECTION 5b: REALTIME STUDENT RESULTS ==================== */}
+      {activeSection === 'results' && (
+        <StudentResultsManager
+          kkm={appSettings.kkm ?? 75}
+          mysqlConnected={mysqlConnected}
+          adminToken={adminToken}
           showToast={showToast}
         />
       )}

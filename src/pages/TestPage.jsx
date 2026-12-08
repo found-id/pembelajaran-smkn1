@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
   CheckCircle2, XCircle, ArrowRight, ArrowLeft, RotateCcw,
@@ -8,6 +8,7 @@ import { calculateGrade } from '../data/quizData';
 import { useApp } from '../context/AppContext';
 import Breadcrumb from '../components/Breadcrumb';
 import { calculateNGain, shuffleArray } from '../utils/helpers';
+import { sqlApiRequest } from '../lib/sqlClient';
 
 const TestPage = ({ mode = 'pre' }) => {
   const navigate = useNavigate();
@@ -40,6 +41,34 @@ const TestPage = ({ mode = 'pre' }) => {
   const [flagged, setFlagged] = useState({});
   const [timeLeft, setTimeLeft] = useState(durationMinutes * 60);
   const [showReview, setShowReview] = useState(true);
+  const sessionKeyRef = useRef('');
+
+  const sendHeartbeat = useCallback((examQuestions, currentAnswers, curIdx, status = 'in_progress') => {
+    if (!sessionKeyRef.current || !examQuestions?.length) return;
+    let curScore = 0;
+    examQuestions.forEach((q, idx) => {
+      if (currentAnswers[idx] === q.correctAnswer) curScore++;
+    });
+    const answeredCount = Object.keys(currentAnswers).length;
+    const pct = Math.round((curScore / Math.max(1, examQuestions.length)) * 100);
+
+    sqlApiRequest('heartbeat_attempt', {
+      method: 'POST',
+      body: {
+        session_key: sessionKeyRef.current,
+        student_name: userProfile.name || 'Peserta Didik',
+        student_class: userProfile.kelas || '',
+        student_nis: userProfile.nisNip || '',
+        exam_mode: mode,
+        current_index: curIdx,
+        answered_count: answeredCount,
+        total_questions: examQuestions.length,
+        current_score: curScore,
+        percentage: pct,
+        status,
+      },
+    }).catch(() => {});
+  }, [mode, userProfile.kelas, userProfile.name, userProfile.nisNip]);
 
   // Reset to intro if user switches between /pre-test and /post-test routes
   useEffect(() => {
@@ -55,11 +84,12 @@ const TestPage = ({ mode = 'pre' }) => {
     examQuestions.forEach((q, idx) => {
       if (finalAnswers[idx] === q.correctAnswer) score++;
     });
+    sendHeartbeat(examQuestions, finalAnswers, examQuestions.length, 'finished');
     if (isPreTest) savePreTestScore(score, examQuestions.length, finalAnswers);
     else savePostTestScore(score, examQuestions.length, finalAnswers);
     setPhase('result');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [isPreTest, savePreTestScore, savePostTestScore]);
+  }, [isPreTest, savePreTestScore, savePostTestScore, sendHeartbeat]);
 
   useEffect(() => {
     if (phase !== 'test') return;
@@ -73,16 +103,22 @@ const TestPage = ({ mode = 'pre' }) => {
 
   const startTest = () => {
     const qs = shuffleArray(quizPool).slice(0, Math.max(1, questionCount));
+    sessionKeyRef.current = `${mode}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     setQuestions(qs);
     setAnswers({});
     setFlagged({});
     setCurrent(0);
     setTimeLeft(durationMinutes * 60);
     setPhase('test');
+    sendHeartbeat(qs, {}, 0, 'in_progress');
   };
 
   const handleSelect = (val) => {
-    setAnswers((prev) => ({ ...prev, [current]: val }));
+    setAnswers((prev) => {
+      const next = { ...prev, [current]: val };
+      sendHeartbeat(questions, next, current, 'in_progress');
+      return next;
+    });
   };
 
   const toggleFlag = () => {
