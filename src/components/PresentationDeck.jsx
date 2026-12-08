@@ -504,7 +504,7 @@ const PresentationDeck = () => {
     };
 
     resetIdleTimer();
-    const events = ['mousemove', 'mousedown', 'keydown', 'touchstart'];
+    const events = ['mousemove', 'mousedown', 'touchstart'];
     events.forEach((ev) => window.addEventListener(ev, resetIdleTimer, { passive: true }));
     return () => {
       if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
