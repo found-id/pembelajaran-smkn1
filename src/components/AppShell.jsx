@@ -862,10 +862,10 @@ const AppShell = ({ children }) => {
                   type="button"
                   className="btn btn-sm hidden sm:inline-flex"
                   onClick={togglePresentationMode}
-                  title="Buka Slide Presentasi Infografis PPT"
+                  title="Buka Mode Presentasi Layar Penuh"
                 >
                   <Monitor size={14} style={{ color: 'var(--accent)' }} />
-                  <span>Presentasi PPT</span>
+                  <span>Presentasi</span>
                 </button>
 
                 <button
@@ -886,16 +886,6 @@ const AppShell = ({ children }) => {
                   aria-label="Toggle mode gelap"
                 >
                   {darkMode ? <Sun size={17} /> : <Moon size={17} />}
-                </button>
-
-                <button
-                  type="button"
-                  className="icon-ghost-btn hidden lg:inline-flex"
-                  onClick={toggleFullscreen}
-                  title={isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}
-                  aria-label="Layar penuh"
-                >
-                  {isFullscreen ? <Minimize size={16} /> : <Maximize size={16} />}
                 </button>
 
                 <button

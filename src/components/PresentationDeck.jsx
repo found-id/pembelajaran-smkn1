@@ -1,10 +1,10 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  X, ChevronLeft, ChevronRight, List, Maximize2, Minimize2,
+  X, ChevronLeft, ChevronRight, ChevronDown, List,
   ShieldAlert, AlertTriangle, CheckCircle2, Wrench, Sparkles,
-  Play, HelpCircle, Info, ShieldCheck, ClipboardCheck, Layers,
+  Play, HelpCircle, Info, ShieldCheck, Layers,
   RotateCcw, Eye, ExternalLink, Sun, Moon, ArrowRight
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -38,21 +38,24 @@ const itemVariants = {
 };
 
 const slideVariants = {
-  enter: (dir) => ({
-    x: dir >= 0 ? 48 : -48,
+  enter: (direction) => ({
+    x: direction >= 0 ? 32 : -32,
     opacity: 0,
     scale: 0.985,
+    filter: 'blur(10px)',
   }),
   center: {
     x: 0,
     opacity: 1,
     scale: 1,
+    filter: 'blur(0px)',
     transition: { duration: 0.32, ease: [0.22, 1, 0.36, 1] },
   },
-  exit: (dir) => ({
-    x: dir >= 0 ? -48 : 48,
+  exit: (direction) => ({
+    x: direction >= 0 ? -32 : 32,
     opacity: 0,
     scale: 0.985,
+    filter: 'blur(10px)',
     transition: { duration: 0.2, ease: [0.4, 0, 1, 1] },
   }),
 };
@@ -85,8 +88,11 @@ const PresentationDeck = () => {
   const [slideIndex, setSlideIndex] = useState(0);
   const [direction, setDirection] = useState(1);
   const [outlineOpen, setOutlineOpen] = useState(false);
-  const [isBrowserFullscreen, setIsBrowserFullscreen] = useState(false);
+  const [topicMenuOpen, setTopicMenuOpen] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(true);
   const [galleryPerSlide, setGalleryPerSlide] = useState(4); // 1 | 4 tools per slide
+  const topicMenuRef = useRef(null);
+  const idleTimerRef = useRef(null);
 
   // Interactive Quiz State inside PPT Deck
   const [quizAnswers, setQuizAnswers] = useState({});
@@ -484,18 +490,37 @@ const PresentationDeck = () => {
   const goNext = useCallback(() => goToSlide(safeIndex + 1), [goToSlide, safeIndex]);
   const goPrev = useCallback(() => goToSlide(safeIndex - 1), [goToSlide, safeIndex]);
 
-  const toggleOptionalFullscreen = useCallback(() => {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen?.().catch(() => {});
-    } else {
-      document.exitFullscreen?.().catch(() => {});
-    }
-  }, []);
-
+  // Auto-hide header & footer after 3 seconds of cursor inactivity
   useEffect(() => {
-    const onFs = () => setIsBrowserFullscreen(!!document.fullscreenElement);
-    document.addEventListener('fullscreenchange', onFs);
-    return () => document.removeEventListener('fullscreenchange', onFs);
+    if (!presentationMode) return undefined;
+
+    const resetIdleTimer = () => {
+      setControlsVisible(true);
+      if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
+      if (topicMenuOpen || outlineOpen) return;
+      idleTimerRef.current = setTimeout(() => {
+        setControlsVisible(false);
+      }, 3000);
+    };
+
+    resetIdleTimer();
+    const events = ['mousemove', 'mousedown', 'keydown', 'touchstart'];
+    events.forEach((ev) => window.addEventListener(ev, resetIdleTimer, { passive: true }));
+    return () => {
+      if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
+      events.forEach((ev) => window.removeEventListener(ev, resetIdleTimer));
+    };
+  }, [presentationMode, topicMenuOpen, outlineOpen]);
+
+  // Close custom topic dropdown on outside click
+  useEffect(() => {
+    const onDocClick = (e) => {
+      if (topicMenuRef.current && !topicMenuRef.current.contains(e.target)) {
+        setTopicMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
 
   useEffect(() => {
@@ -1332,10 +1357,20 @@ const PresentationDeck = () => {
       className="fixed inset-0 z-[125] flex flex-col no-print"
       style={{ background: 'var(--bg-canvas)', color: 'var(--text-main)' }}
     >
-      {/* Top Presenter Bar */}
-      <header
-        className="h-14 px-3 sm:px-5 border-b flex items-center justify-between gap-3 shrink-0"
-        style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+      {/* Top Presenter Bar (Auto-hides after 3s idle) */}
+      <motion.header
+        initial={false}
+        animate={{
+          y: controlsVisible ? 0 : -64,
+          opacity: controlsVisible ? 1 : 0,
+        }}
+        transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+        className="fixed top-0 left-0 right-0 z-30 h-14 px-3 sm:px-5 border-b flex items-center justify-between gap-3"
+        style={{
+          background: 'var(--bg-surface)',
+          borderColor: 'var(--border-subtle)',
+          pointerEvents: controlsVisible ? 'auto' : 'none',
+        }}
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <button
@@ -1348,41 +1383,100 @@ const PresentationDeck = () => {
             <span className="hidden sm:inline">Slide ({totalSlides})</span>
           </button>
 
-          {/* Instant Deck Switcher */}
-          <select
-            value={selectorValue}
-            onChange={(e) => handleSelectDeckTopic(e.target.value)}
-            className="select !py-1 !px-2.5 !h-8 !text-[12.5px] font-bold max-w-[185px] sm:max-w-[290px]"
-            aria-label="Pilih Topik Presentasi"
-          >
-            <optgroup label="Ringkasan &amp; Briefing Bengkel">
-              <option value="overview::">Pengantar Kurikulum {appSettings.appName}</option>
-              <option value="k3::">Briefing K3LH, 5R &amp; Standar Torsi</option>
-              <option value="pretest::">Panduan Pre-Test (LCD Kelas)</option>
-              <option value="posttest::">Panduan Post-Test (LCD Kelas)</option>
-            </optgroup>
-            <optgroup label="Modul Kategori">
-              {allCategories.map((c) => (
-                <option key={c.id} value={`category::${c.slug}`}>
-                  Kategori: {c.name}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label="Jobsheet / LKPD Praktikum">
-              {allJobsheets.map((j) => (
-                <option key={j.id} value={`jobsheet::${j.id}`}>
-                  {j.code} — {j.title}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label="Presentasi Detail Alat + Soal">
-              {allTools.map((t) => (
-                <option key={t.id} value={`tool::${t.id}`}>
-                  Alat: {t.name}
-                </option>
-              ))}
-            </optgroup>
-          </select>
+          {/* Custom Sleek Topic Dropdown */}
+          <div className="relative" ref={topicMenuRef}>
+            <button
+              type="button"
+              onClick={() => setTopicMenuOpen((p) => !p)}
+              className="btn btn-sm max-w-[200px] sm:max-w-[320px] justify-between gap-2"
+              title="Pilih Topik Presentasi"
+            >
+              <span className="truncate">{deck.title}</span>
+              <ChevronDown
+                size={14}
+                className="shrink-0 transition-transform duration-200"
+                style={{ transform: topicMenuOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
+              />
+            </button>
+
+            <AnimatePresence>
+              {topicMenuOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 4, scale: 0.98 }}
+                  transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                  className="absolute left-0 top-10 w-[300px] sm:w-[360px] max-h-[70vh] overflow-y-auto rounded-[14px] border p-2 shadow-2xl z-50"
+                  style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+                >
+                  {[
+                    {
+                      group: 'Ringkasan & Briefing Bengkel',
+                      items: [
+                        { val: 'overview::', label: `Pengantar Kurikulum ${appSettings.appName}` },
+                        { val: 'k3::', label: 'Briefing K3LH, 5R & Standar Torsi' },
+                        { val: 'pretest::', label: 'Panduan Pre-Test (LCD Kelas)' },
+                        { val: 'posttest::', label: 'Panduan Post-Test (LCD Kelas)' },
+                      ],
+                    },
+                    {
+                      group: 'Modul Kategori',
+                      items: allCategories.map((c) => ({
+                        val: `category::${c.slug}`,
+                        label: `Kategori: ${c.name}`,
+                      })),
+                    },
+                    {
+                      group: 'Jobsheet / LKPD Praktikum',
+                      items: allJobsheets.map((j) => ({
+                        val: `jobsheet::${j.id}`,
+                        label: `${j.code} — ${j.title}`,
+                      })),
+                    },
+                    {
+                      group: 'Presentasi Detail Alat + Soal',
+                      items: allTools.map((t) => ({
+                        val: `tool::${t.id}`,
+                        label: t.name,
+                      })),
+                    },
+                  ].map((sec) => (
+                    <div key={sec.group} className="mb-2 last:mb-0">
+                      <div
+                        className="px-2.5 py-1 text-[10.5px] font-extrabold uppercase tracking-wider"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        {sec.group}
+                      </div>
+                      <div className="space-y-0.5">
+                        {sec.items.map((it) => {
+                          const active = selectorValue === it.val;
+                          return (
+                            <button
+                              key={it.val}
+                              type="button"
+                              onClick={() => {
+                                handleSelectDeckTopic(it.val);
+                                setTopicMenuOpen(false);
+                              }}
+                              className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-[12.5px] font-semibold border-none cursor-pointer transition-colors flex items-center justify-between gap-2"
+                              style={{
+                                background: active ? 'var(--accent-light)' : 'transparent',
+                                color: active ? 'var(--accent-hover)' : 'var(--text-main)',
+                              }}
+                            >
+                              <span className="truncate">{it.label}</span>
+                              {active && <CheckCircle2 size={13} className="shrink-0" style={{ color: 'var(--accent)' }} />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
@@ -1421,20 +1515,7 @@ const PresentationDeck = () => {
           </button>
           <button
             type="button"
-            onClick={toggleOptionalFullscreen}
-            className="icon-ghost-btn hidden sm:inline-flex"
-            title={isBrowserFullscreen ? 'Keluar Layar Penuh' : 'Opsional: Layar Penuh'}
-          >
-            {isBrowserFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (document.fullscreenElement) {
-                document.exitFullscreen?.().catch(() => {});
-              }
-              closePresentation();
-            }}
+            onClick={closePresentation}
             className="btn btn-sm"
             title="Tutup Mode Presentasi (Esc)"
           >
@@ -1442,7 +1523,7 @@ const PresentationDeck = () => {
             <span>Tutup</span>
           </button>
         </div>
-      </header>
+      </motion.header>
 
       {/* Main Workspace: Collapsible Outline Drawer + Slide Stage */}
       <div className="flex-1 flex min-h-0 relative overflow-hidden">
@@ -1560,10 +1641,20 @@ const PresentationDeck = () => {
         </div>
       </div>
 
-      {/* Bottom Slide Navigation Bar */}
-      <footer
-        className="h-14 px-3 sm:px-6 border-t flex items-center justify-between gap-3 shrink-0"
-        style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+      {/* Bottom Slide Navigation Bar (Auto-hides after 3s idle) */}
+      <motion.footer
+        initial={false}
+        animate={{
+          y: controlsVisible ? 0 : 64,
+          opacity: controlsVisible ? 1 : 0,
+        }}
+        transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+        className="fixed bottom-0 left-0 right-0 z-30 h-14 px-3 sm:px-6 border-t flex items-center justify-between gap-3"
+        style={{
+          background: 'var(--bg-surface)',
+          borderColor: 'var(--border-subtle)',
+          pointerEvents: controlsVisible ? 'auto' : 'none',
+        }}
       >
         <button
           type="button"
@@ -1609,7 +1700,7 @@ const PresentationDeck = () => {
           <span>Berikutnya</span>
           <ChevronRight size={15} />
         </button>
-      </footer>
+      </motion.footer>
     </div>
   );
 };

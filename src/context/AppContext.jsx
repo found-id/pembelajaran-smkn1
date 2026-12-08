@@ -617,20 +617,29 @@ export const AppProvider = ({ children }) => {
   const togglePresentationMode = useCallback(() => {
     const next = !presentationMode;
     setPresentationMode(next);
-    if (!next) setPresentationTarget(null);
     if (next) {
-      showToast('Mode Presentasi PPT aktif — gunakan panah ← → atau Esc untuk menutup', 'info');
+      document.documentElement.requestFullscreen?.().catch(() => {});
+      showToast('Mode Presentasi aktif — tekan Esc untuk keluar', 'info');
+    } else {
+      setPresentationTarget(null);
+      if (document.fullscreenElement) {
+        document.exitFullscreen?.().catch(() => {});
+      }
     }
   }, [presentationMode, showToast]);
 
   const openPresentation = useCallback((target = null) => {
     setPresentationTarget(target);
     setPresentationMode(true);
+    document.documentElement.requestFullscreen?.().catch(() => {});
   }, []);
 
   const closePresentation = useCallback(() => {
     setPresentationMode(false);
     setPresentationTarget(null);
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+    }
   }, []);
 
   const updateAppSettings = useCallback((patch) => {
